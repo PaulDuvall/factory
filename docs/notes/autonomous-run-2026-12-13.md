@@ -23,6 +23,9 @@ Status: in progress.
 | 23:05 | First design: a missing baseline fails the check | 5 tests in `test/signatures.test.ts` failed: they run the check in temporary repositories that lack the baseline. Changed so a missing baseline skips nothing, which can only make the check stricter |
 | 23:07 | Preflight | tsc, ESLint, 451 tests, trace, slides, secrets pass; B18 patch applies. Details in `docs/notes/signatures-baseline.md` |
 | 23:09 | Stand-in landing | With the batch committed and the baseline moved onto it, signatures passes, and B4, B17, B18, B81 each print their expected line |
+| 23:10 | Batch staged (`8284bfc`) | `proposals/signatures-baseline/` |
+| 23:12 | Independent review | One gap: no test ran the check with a baseline present. Two minor. Fixed: see `docs/notes/signatures-baseline.md` |
+| 23:16 | Review fixes preflight | 451 tests pass; removing the exemption fails the new test; trace, slides, secrets pass |
 
 ## Not done, and why
 

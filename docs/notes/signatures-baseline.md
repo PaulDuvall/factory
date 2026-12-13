@@ -20,7 +20,7 @@ Until this batch lands, `node scripts/checks.ts signatures` fails on `main` with
 |---|---|
 | `specs/SPEC-001-delivery-pipeline.md` | R12: the check does not judge the commit that `SIGNATURES_BASELINE` names or any commit it reaches, when it is a commit in the repository. Names the owner decision |
 | `scripts/checks.ts` | `SIGNATURES_BASELINE`, the full SHA of `1f833bc`; `belowBaseline()`; the check skips those commits |
-| `test/checks.test.ts` | Three tests naming SPEC-001-R12: the skipped set in a temporary repository with a merge; an empty set for a value that is not a commit; this repository's baseline is a full SHA that HEAD reaches |
+| `test/checks.test.ts` | Three tests naming SPEC-001-R12. In a temporary repository of unsigned commits with a merge, a copy of the check with a chosen baseline passes at the baseline and fails on each later commit and on the merge. A value that is not a commit skips nothing. This repository's baseline is a full SHA that HEAD reaches |
 
 Every later commit is judged as before. The commit that sets or moves the constant cannot be reached from the commit it names, so the check always judges it: only an approver can move the baseline. A baseline that is not in the repository, as in a shallow clone, skips nothing, so the check can only get stricter.
 
@@ -34,14 +34,28 @@ In a scratch worktree with the batch moved, at `main` = `338d6d8`:
 |---|---|
 | `tsc --noEmit` | pass |
 | ESLint on `scripts/checks.ts`, `test/checks.test.ts` | pass |
-| Vitest, every test | 28 files, 451 tests pass |
-| trace, slides, secrets checks | pass |
+| Vitest, every test | 28 files, 451 tests pass, before and after the review fixes |
+| trace, slides, secrets checks | pass, with the batch uncommitted or committed with its `Spec: SPEC-001-R12` trailer |
 | `git apply --check` on B18, the one patch touching a moved file | applies |
 | signatures, batch as an unsigned commit | `CHECK signatures FAILED: unsigned change to specs/`, as expected: the landing commit is judged |
 | signatures, baseline moved to that commit to stand in for the approver's signature | pass |
 | B4, B17, B18, B81 patches committed on top, in that stand-in | each prints its expected line from `scenarios/scenarios.yaml` |
 
 Not preflighted: the scenario harness itself and the mutation check. The harness builds from committed history, and the batch commit fails signatures until the approver signs it. Verify `npm run scenarios` on `main` after landing.
+
+## Independent review, 2026-12-13
+
+A validator subagent got the staged files and the R12 row.
+
+| Finding | Outcome |
+|---|---|
+| No test ran the check itself with a baseline present: deleting the exemption would fail no test | Fixed: the first test runs a copy of `scripts/checks.ts` with a chosen baseline. With the exemption removed, it fails |
+| The second test used the repository the first test made | Fixed: the repository is made in `beforeAll` |
+| The third test needs this checkout's full history | Recorded, not changed: a shallow clone fails it, as it fails the trace check. The check itself then judges every commit |
+| The spec did not say what happens when the constant names no commit | Fixed: "IF the constant names no commit in the repository, THEN THE pipeline SHALL judge every commit" |
+| An unsigned commit can still edit the check it runs | Not new: the gap "Checks before `main`" already accepts |
+
+The mutation check mutates only `src/`, so this batch cannot move the mutation score.
 
 ## Owner step
 
