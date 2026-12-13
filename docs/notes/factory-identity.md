@@ -74,6 +74,10 @@ git rm -r -q proposals/factory-identity && git add -u && \
 git push origin main
 ```
 
+## How it landed
+
+The owner ran the owner step on 2026-12-13, and `main` moved from `8fab35c` to `1f833bc`. Each moved file equals its staged copy, and the three scripts kept mode 100755. On `1f833bc`, the secrets, workflows, lint, typecheck, trace, slides and test checks pass. Backlog `factory-idn` is closed.
+
 ## Table: live files
 
 | File | Line | Class | When | Why |
