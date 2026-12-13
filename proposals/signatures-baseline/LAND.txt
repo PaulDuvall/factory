@@ -1,0 +1,8 @@
+# Owner decision of 2026-12-13: the signatures check starts after the baseline commit 1f833bc, so the three
+# commits made while the checks were off (b12514b, 421f418, 1f833bc), which no approver key signed, no longer fail
+# it. Every later commit is judged as before. Batch notes: docs/notes/signatures-baseline.md.
+message: spec: the signatures check starts after baseline 1f833bc (owner, 2026-12-13)
+spec: SPEC-001-R12
+move: SPEC-001-delivery-pipeline.md specs/SPEC-001-delivery-pipeline.md
+move: scripts/checks.ts scripts/checks.ts
+move: test/checks.test.ts test/checks.test.ts
