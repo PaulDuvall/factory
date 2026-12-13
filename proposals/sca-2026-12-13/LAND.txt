@@ -1,7 +1,0 @@
-# Not for land.sh. Every candidate run fails sca until this lands, and land.sh reads a batch only from main (lesson
-# L32), so the owner makes one signed commit by hand on main's tip: the lockfile update from npm, which the agent may
-# not write, and these two files. Steps: docs/notes/sca-2026-12-13.md. Then land.sh --to-main.
-message: spec: fix cross-spawn and node-forge; sca exceptions for minimatch and wcmatch
-spec: SPEC-001-R10
-move: sca-exceptions.toml specs/sca-exceptions.toml
-move: sca-exceptions.md specs/sca-exceptions.md
