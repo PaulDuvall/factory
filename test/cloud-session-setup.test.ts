@@ -21,7 +21,7 @@ describe("SPEC-001-R211 cloud-session-setup.sh sets up a cloud session's contain
 
   it("SPEC-001-R211 the README gives the claude.ai setup script as the one line in the script's header", () => {
     const header = /^#   (if \[ -f .*; fi)$/m.exec(text)?.[1] ?? "";
-    expect(header).toBe("if [ -f who-gets-the-keys/scripts/bootstrap/cloud-session-setup.sh ]; then bash who-gets-the-keys/scripts/bootstrap/cloud-session-setup.sh; fi");
+    expect(header).toBe("if [ -f factory/scripts/bootstrap/cloud-session-setup.sh ]; then bash factory/scripts/bootstrap/cloud-session-setup.sh; fi");
     const readme = readFileSync("README.md", "utf8");
     const section = readme.slice(readme.indexOf("## Cloud session environment"), readme.indexOf("\n## ", readme.indexOf("## Cloud session environment") + 1));
     const blocks = [...section.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]);

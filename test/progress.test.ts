@@ -123,7 +123,7 @@ describe("SPEC-001-R226 to R229 the progress record is generated, current, and s
   it("SPEC-001-R228 the README shows the picture and badges that read docs/progress.json on main", () => {
     const readme = readFileSync("README.md", "utf8");
     expect(readme).toContain("![Progress against the specs: the counts are in docs/progress.json](docs/progress.svg)");
-    const raw = "https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Fwho-gets-the-keys%2Fmain%2Fdocs%2Fprogress.json";
+    const raw = "https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Ffactory%2Fmain%2Fdocs%2Fprogress.json";
     for (const key of ["requirements", "claims"]) expect(readme).toContain(`url=${raw}&query=%24.badges.${key}&`);
     const p = JSON.parse(readFileSync("docs/progress.json", "utf8")) as { badges: Record<string, string> };
     expect(Object.keys(p.badges)).toEqual(expect.arrayContaining(["requirements", "claims"]));

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo="${REPO:-PaulDuvall/who-gets-the-keys}"
+repo="${REPO:-PaulDuvall/factory}"
 ruleset="protect main"
 
 usage() {

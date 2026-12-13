@@ -22,7 +22,7 @@ say() { printf '%s\n' "$@"; }
 fail() { printf '%s\n' "$@" >&2; exit 1; }
 usage_error() { usage >&2; exit 2; }
 
-repo="${REPO:-PaulDuvall/who-gets-the-keys}"
+repo="${REPO:-PaulDuvall/factory}"
 poll="${PRODUCER_POLL_SECONDS:-5}"
 tries="${PRODUCER_POLL_TRIES:-60}"
 task_pattern='^TASK-[A-Z0-9-]{1,32}$'

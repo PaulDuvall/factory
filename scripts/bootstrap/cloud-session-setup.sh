@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sets up a Claude Code cloud session's container for this repository (SPEC-001-R211). The claude.ai cloud environment's
 # setup script runs it as root, from the directory that holds the checkout, when a fresh container is built:
-#   if [ -f who-gets-the-keys/scripts/bootstrap/cloud-session-setup.sh ]; then bash who-gets-the-keys/scripts/bootstrap/cloud-session-setup.sh; fi
+#   if [ -f factory/scripts/bootstrap/cloud-session-setup.sh ]; then bash factory/scripts/bootstrap/cloud-session-setup.sh; fi
 # It installs the Node.js release that package.json's engines range admits, checked against a pinned SHA-256 before
 # anything is unpacked; then the pinned check CLIs from scripts/ci/install-tools.sh; then node_modules from the lockfile,
 # with install scripts off. NODE_PREFIX and BIN_DIR exist for the tests; the cloud environment sets neither.

@@ -97,7 +97,7 @@ const pagesWrite = "api -X PUT repos/o/r/pages -f build_type=workflow";
 const mergeWrite = "api -X PATCH repos/o/r -F allow_merge_commit=true -F allow_squash_merge=false -F allow_rebase_merge=false";
 const settingWrites = [...tokenAndEnvironmentWrites, mergeWrite];
 const mergeRefused = "GitHub refused squash and rebase merges off while linear history is required.";
-const deployIf = "github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'";
+const deployIf = "github.repository == 'PaulDuvall/who-gets-the-keys' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'";
 
 // The changes job's decide step (SPEC-001-R232), run as written in pipeline.yml against a temporary repository, with a gh
 // that answers the newest deployment as the first line of STUB_DEPLOYS, "<id> <sha>", and true for each ID in

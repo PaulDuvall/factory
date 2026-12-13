@@ -1,15 +1,15 @@
 # who-gets-the-keys
 
 [![watch: the factory video, 2 min](https://img.shields.io/badge/watch-the%20factory%20video%2C%202%20min-blue)](https://paulduvall.github.io/who-gets-the-keys/)
-[![pipeline](https://img.shields.io/github/actions/workflow/status/PaulDuvall/who-gets-the-keys/pipeline.yml?branch=main&label=pipeline)](https://github.com/PaulDuvall/who-gets-the-keys/actions/workflows/pipeline.yml?query=branch%3Amain)
-[![bad changes stopped](https://img.shields.io/github/actions/workflow/status/PaulDuvall/who-gets-the-keys/scenarios.yml?branch=main&label=bad%20changes%20stopped)](https://github.com/PaulDuvall/who-gets-the-keys/actions/workflows/scenarios.yml)
-[![mutation floor](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Fwho-gets-the-keys%2Fmain%2Fstryker.config.json&query=%24.thresholds.break&label=mutation%20floor&suffix=%25)](stryker.config.json)
-[![node](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Fwho-gets-the-keys%2Fmain%2Fpackage.json&query=%24.engines.node&label=node)](package.json)
-[![last commit](https://img.shields.io/github/last-commit/PaulDuvall/who-gets-the-keys/main)](https://github.com/PaulDuvall/who-gets-the-keys/commits/main)
-[![requirements](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Fwho-gets-the-keys%2Fmain%2Fdocs%2Fprogress.json&query=%24.badges.requirements&label=requirements)](#progress)
-[![video claims](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Fwho-gets-the-keys%2Fmain%2Fdocs%2Fprogress.json&query=%24.badges.claims&label=video%20claims)](#progress)
-[![progress updated](https://img.shields.io/github/last-commit/PaulDuvall/who-gets-the-keys/main?path=docs%2Fprogress.json&display_timestamp=committer&label=progress%20updated)](https://github.com/PaulDuvall/who-gets-the-keys/commits/main/docs/progress.json)
-[![licence: MIT](https://img.shields.io/github/license/PaulDuvall/who-gets-the-keys)](LICENSE)
+[![pipeline](https://img.shields.io/github/actions/workflow/status/PaulDuvall/factory/pipeline.yml?branch=main&label=pipeline)](https://github.com/PaulDuvall/factory/actions/workflows/pipeline.yml?query=branch%3Amain)
+[![bad changes stopped](https://img.shields.io/github/actions/workflow/status/PaulDuvall/factory/scenarios.yml?branch=main&label=bad%20changes%20stopped)](https://github.com/PaulDuvall/factory/actions/workflows/scenarios.yml)
+[![mutation floor](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Ffactory%2Fmain%2Fstryker.config.json&query=%24.thresholds.break&label=mutation%20floor&suffix=%25)](stryker.config.json)
+[![node](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Ffactory%2Fmain%2Fpackage.json&query=%24.engines.node&label=node)](package.json)
+[![last commit](https://img.shields.io/github/last-commit/PaulDuvall/factory/main)](https://github.com/PaulDuvall/factory/commits/main)
+[![requirements](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Ffactory%2Fmain%2Fdocs%2Fprogress.json&query=%24.badges.requirements&label=requirements)](#progress)
+[![video claims](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Ffactory%2Fmain%2Fdocs%2Fprogress.json&query=%24.badges.claims&label=video%20claims)](#progress)
+[![progress updated](https://img.shields.io/github/last-commit/PaulDuvall/factory/main?path=docs%2Fprogress.json&display_timestamp=committer&label=progress%20updated)](https://github.com/PaulDuvall/factory/commits/main/docs/progress.json)
+[![licence: MIT](https://img.shields.io/github/license/PaulDuvall/factory)](LICENSE)
 
 Companion repo to the talk “Who Gets the Keys?”: an AI agent writes the code, the pipeline holds the keys, and 22 deliberately bad changes are stopped before they ship.
 
@@ -53,8 +53,8 @@ The files hold no date, so the same tree always gives the same picture. The `pro
 ## Quick start
 
 ```bash
-git clone https://github.com/PaulDuvall/who-gets-the-keys.git
-cd who-gets-the-keys
+git clone https://github.com/PaulDuvall/factory.git
+cd factory
 npm ci --ignore-scripts
 npm run checks
 npm run scenarios
@@ -289,7 +289,7 @@ Claude Code cloud sessions for this repository run in a claude.ai cloud environm
 | Setup script | The one line below. It runs as root, from the directory that holds the checkout |
 
 ```bash
-if [ -f who-gets-the-keys/scripts/bootstrap/cloud-session-setup.sh ]; then bash who-gets-the-keys/scripts/bootstrap/cloud-session-setup.sh; fi
+if [ -f factory/scripts/bootstrap/cloud-session-setup.sh ]; then bash factory/scripts/bootstrap/cloud-session-setup.sh; fi
 ```
 
 The script it calls is [`scripts/bootstrap/cloud-session-setup.sh`](scripts/bootstrap/cloud-session-setup.sh), a protected path, so a change to it needs an approver-signed commit (SPEC-001-R211). It gives a session the Node.js version `package.json` pins (the image ships Node 22), checked against the SHA-256 that `docs/verification.md` records; the pinned check CLIs from `scripts/ci/install-tools.sh`; and `node_modules` from the lockfile with install scripts off. `/root/.local/bin` comes before `/opt/node22/bin` on the image's `PATH`. With it, a session can run `tsc`, ESLint, vitest and the other local checks, and the commit hook finds gitleaks. The agent installs nothing: `.claude/settings.json` still denies it `npm ci`, and the claude.ai environment, not the agent, runs the script. The `-f` test keeps a session on a branch older than the script starting, with nothing installed. The script's lines, then in this README, were run twice in a session container on 2026-11-07: Node v24.22.2, npm 11.19.1, gitleaks 8.30.1, osv-scanner 2.7.0, Terraform 1.16.6, TFLint 0.64.0, Semgrep 1.181.0, zizmor 1.31.1. When `package.json`'s Node range or a pinned tool changes, update the script, its row in `docs/verification.md` and its test together.

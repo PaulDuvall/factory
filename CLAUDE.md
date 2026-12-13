@@ -1,6 +1,6 @@
-# who-gets-the-keys
+# factory
 
-Purpose: Companion repo to the talk “Who Gets the Keys?”: an AI agent writes the code, the pipeline holds the keys, and 22 deliberately bad changes are stopped before they ship.
+Purpose: The software factory (decision 0011): an AI agent writes the code in a tenant repository, and the factory holds the keys. Until backlog item factory-mov it still holds the export app of who-gets-the-keys, its first tenant, and the companion material for the talk “Who Gets the Keys?”, where 22 deliberately bad changes are stopped before they ship.
 
 ## Commands
 
