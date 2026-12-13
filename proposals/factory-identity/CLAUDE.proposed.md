@@ -1,6 +1,6 @@
 # factory
 
-Purpose: The software factory (decision 0011): an AI agent writes the code in a tenant repository, and the factory holds the keys. Until backlog item factory-mov it still holds the export app of who-gets-the-keys, its first tenant, and the companion material for the talk “Who Gets the Keys?”, where 22 deliberately bad changes are stopped before they ship. Until the clean baseline, GitHub Actions is off, no ruleset protects `main`, and the owner and the agent push to `main` directly (`docs/decisions/0011-factory-and-tenants.md`, "State on 2026-12-13").
+Purpose: The software factory (decision 0011): an AI agent writes the code in a tenant repository, and the factory holds the keys. Until backlog item factory-mov it still holds the export app of who-gets-the-keys, its first tenant, and the companion material for the talk “Who Gets the Keys?”, where 22 deliberately bad changes are stopped before they ship.
 
 ## Commands
 

@@ -20,7 +20,7 @@ A script made the table with path and text rules, first match wins, and every li
 
 | File | Change |
 |---|---|
-| `CLAUDE.md` | Title `# factory`; the purpose line says this is the factory, still holding the first tenant's app until `factory-mov`, and that the controls are off until the clean baseline |
+| `CLAUDE.md` | Title `# factory`; the purpose line says this is the factory, still holding the first tenant's app until `factory-mov`. The interim controls-off state stays in decision 0011, not here, because CLAUDE.md's conventions describe the controls on |
 | `README.md` | The nine badges and the clone commands name `PaulDuvall/factory`; the cloud-session setup line names `factory/` |
 | `scripts/bootstrap/cloud-session-setup.sh`, `test/cloud-session-setup.test.ts` | The setup line names `factory/` (SPEC-001-R211) |
 | `scripts/bootstrap/github.sh`, `scripts/bootstrap/producer.sh` | `REPO` defaults to `PaulDuvall/factory` |
@@ -28,7 +28,9 @@ A script made the table with path and text rules, first match wins, and every li
 | `docs/factory-map.html` | Its footer names this repository |
 | `.github/workflows/pipeline.yml` | The deploy job also needs `github.repository == 'PaulDuvall/who-gets-the-keys'`. Every AWS role trusts who-gets-the-keys only until item E, so a deploy from here could only fail or wait for a reviewer to reject it. The roles are unchanged |
 | `test/checks-before-main.test.ts` | The deploy job's expected condition (SPEC-001-R40, R232) |
-| `scenarios/B10-unattested-artifact.patch` | Rebuilt on the new `pipeline.yml`: only that context line differs |
+| `scenarios/B10-unattested-artifact.patch` | Rebuilt on the new `pipeline.yml`: the same removed and added lines; only that context line, the hunk header and the index line differ |
+
+No spec row states the repository condition. It narrows SPEC-001-R40 and R232, both of which still hold, and lasts only until item E, which rewrites the deploy's admission. The independent review noted this; it is not fixed, to keep the batch small.
 
 The Pages jobs are not guarded. A Pages deploy from here publishes the factory's own site, which point 3 of decision 0011 wants, and fails harmlessly until both kits have a build. The receipt's predicate type stays until E: changing it now would break the receipt check against every attestation already signed.
 
