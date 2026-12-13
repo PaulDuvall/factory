@@ -17,15 +17,17 @@ Both files change together, in one approver-signed commit. A renewal re-runs eve
 |---|---|---|---|---|---|---|
 | GHSA-mrhx-c7xc-m3w5 | zod 3.25.76, `package-lock.json` | 8.2 | 4.6.6 only | `@anthropic-ai/sandbox-runtime` requires zod 3 | No: one repo-built input, 0 validation issues | 2027-01-13 |
 | GHSA-84m7-p3x7-pcfv | mcp 1.29.0, `scripts/ci/requirements.txt` | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-01-13 |
-| GHSA-g3hv-75wg-m249 | minimatch 10.2.6, `package-lock.json` | 6.9 | 11.0.1 only | Stryker and typescript-eslint require 10.x | No: every matcher at level 1 | 2027-01-13 |
+| GHSA-g3hv-75wg-m249 | minimatch 10.2.6, `package-lock.json` | 6.9 | 11.0.1 only | Stryker requires 10.x; typescript-eslint did until 8.73.0 (2026-11-16) | No: every matcher at level 1 | 2027-01-13 |
 | GHSA-w4fh-qvv9-3v23 | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.8 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-01-13 |
 | GHSA-rwrf-2pqf-9j8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
 | GHSA-5h93-6whr-6q8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 5.9 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
 | GHSA-qx49-fqc8-xw99 | mcp 1.29.0, `scripts/ci/requirements.txt`, checked 2026-11-20 | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
 | GHSA-xcq7-p3pf-p88h | opentelemetry-api 1.37.0, `scripts/ci/requirements.txt` | 5.3 | 1.45.1 | semgrep requires `~=1.37.0` | No: `from_header` never runs | 2027-01-13 |
 | GHSA-mf5v-w3w3-f6cg | opentelemetry-api 1.37.0, `scripts/ci/requirements.txt` | 5.3 | 1.45.2 | semgrep requires `~=1.37.0` | No: `extract` never runs | 2027-01-13 |
+| GHSA-c859-jr93-m5j4 | minimatch 10.2.6, `package-lock.json`, checked 2026-12-13 | 5.4 | 11.0.8 | Stryker requires `~10.2.4` | No: `escape()` never runs | 2027-01-13 |
+| GHSA-53pm-wgxf-c6qf | wcmatch 8.5.2, `scripts/ci/requirements.txt`, checked 2026-12-13 | 5.9 | 11.2 | semgrep requires `~=8.3` | No: at most two `*` in one segment; slowest match 1.8 ms | 2027-01-13 |
 
-CVSS is the highest base score OSV-Scanner 2.7.0 reported for the advisory. None of the nine packages is in the Lambda artifact: on 2026-11-14 the build job's steps, run locally, made a `function.zip` of three files, `export.js`, `handler.js` and `package.json`. Inference, not measured: the worst case if a "No" above is wrong is a CI or developer tool that hangs, sends a request, or reads a file on a runner, never the export service's customers. Each section's "If this is wrong" row is inference in the same way.
+CVSS is the highest base score OSV-Scanner 2.7.0 reported for the advisory. None of these packages is in the Lambda artifact: on 2026-11-14 and again on 2026-12-13, the build job's steps, run locally, made a `function.zip` of three files, `export.js`, `handler.js` and `package.json`. Inference, not measured: the worst case if a "No" above is wrong is a CI or developer tool that hangs, sends a request, or reads a file on a runner, never the export service's customers. Each section's "If this is wrong" row is inference in the same way.
 
 The 60-day expiry is the owner's decision of 2026-11-14: no reason here depends on time, only on which releases exist. Nothing watches for a newly reachable fix between renewals; the renewal's registry check is the only one. Dependabot does not read this file, and its alerts are not that check: on 2026-11-14 GitHub reported 7 moderate Dependabot alerts on `main`, not compared with these eight, and backlog item `who-gets-the-keys-0v4` is open to explain the difference.
 
@@ -91,6 +93,22 @@ Environment: `main` at `36730f2`, OSV-Scanner 2.7.0, semgrep 1.181.0 with mcp 1.
 | https://api.osv.dev/v1/vulns/GHSA-fc5q-39xc-vjpf, read 2026-11-20 | "Withdrawn Advisory": GitHub withdrew it on 2026-11-18 at 15:38 UTC. Its exception, listed on 2026-11-17 by the owner's hand-signed `348e91c`, is removed with its section. `docs/notes/sca-fc5q.md` keeps its history, and the picomatch probe stays below |
 | `node scripts/checks.ts sca` with this file's `specs/sca-exceptions.toml` | Passes, with no unused ignore |
 
+## Changes on 2026-12-13
+
+Environment: `main` at `e0b5e6d`, OSV-Scanner 2.7.0, semgrep 1.181.0 with wcmatch 8.5.2 on Python 3.13, Node.js 24.22.2 with npm 11.19.1, in a cloud session. Four advisories are fixed by a lockfile update; two are excepted below.
+
+| Check | Result |
+|---|---|
+| `node scripts/checks.ts sca` with `main`'s exceptions | `CHECK sca FAILED: GHSA-ghv9-86vm-4v8m`. The check's own `osv-scanner` command reported six advisories and no other: GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f in cross-spawn 7.0.6; GHSA-w73w-hhm4-q25p in node-forge 1.4.3; GHSA-c859-jr93-m5j4 in minimatch 10.2.6; and GHSA-53pm-wgxf-c6qf in wcmatch 8.5.2 |
+| `npm update cross-spawn node-forge --package-lock-only --ignore-scripts` | Six lines of `package-lock.json` change: the version, resolved URL and integrity of cross-spawn 7.1.2 and node-forge 1.4.4, each integrity equal to the npm registry's. 7.1.2 is inside eslint's and execa's `^7.0.6`, and 1.4.4 inside sandbox-runtime's `^1.4.0`. This fixes the four cross-spawn and node-forge advisories |
+| `git apply --check` of every scenario patch on that lockfile | All apply, B13 included, the only one that touches `package-lock.json` |
+| `node scripts/checks.ts sca` on that lockfile, with `main`'s exceptions | `CHECK sca FAILED: GHSA-53pm-wgxf-c6qf`: only the two advisories below remain |
+| `grep` of the installed eslint, @eslint/config-array, @stryker-mutator/core and @typescript-eslint/typescript-estree for a call or import of minimatch's `escape` | None. They import only `minimatch`, `Minimatch` or the whole module. The other `escape` matches are `escape: false` in eslint's `conf/globals.js`, a list of browser globals, and the `spaced-comment` rule's own `escape()`, unrelated to minimatch |
+| `grep` of semgrep's Python environment for an import of wcmatch | Only `semgrep/target_manager.py` |
+| The extended probes below, with the lint, mutation and sast commands | Results in each section. The minimatch probe now also logs each `escape()` call, and the Python probe each `globmatch` pattern with its calls and times |
+| The build job's steps, run locally | `function.zip` holds 3 files: `export.js`, `handler.js` and `package.json` |
+| `node scripts/checks.ts sca` with this file's `specs/sca-exceptions.toml`, on the updated lockfile | Passes, with no unused ignore |
+
 ## GHSA-mrhx-c7xc-m3w5: zod 3.25.76
 
 | | |
@@ -121,10 +139,10 @@ Environment: `main` at `36730f2`, OSV-Scanner 2.7.0, semgrep 1.181.0 with mcp 1.
 |---|---|
 | What | minimatch 10.2.6 in `package-lock.json`. "minimatch has potential denial of service via globparts amplification": with `optimizationLevel` 2 or more, `firstPhasePreProcess` lets a crafted pattern multiply its parts, which are then compared pairwise, using CPU and memory. Fixed only in 11.0.1 |
 | Needs | A caller that sets `optimizationLevel` to 2 or more, and a glob pattern an attacker chooses |
-| Why not fixed | Every 10.x is affected and 10.2.6 is the last. @stryker-mutator/core (`~10.2.4`) and @typescript-eslint/typescript-estree (`^10.2.2`) require 10.x in their latest releases. eslint 10.15.0 moved to 11 on 2026-11-13, but 10.2.6 stays in the lockfile while the other two need it |
+| Why not fixed | Every 10.x is affected and 10.2.6 is the last. @stryker-mutator/core (`~10.2.4`) and @typescript-eslint/typescript-estree (`^10.2.2`) require 10.x in their latest releases. eslint 10.15.0 moved to 11 on 2026-11-13, but 10.2.6 stays in the lockfile while the other two need it. Corrected on 2026-12-13: typescript-estree has accepted 11 since 8.73.0, of 2026-11-16, so Stryker is the last blocker (section GHSA-c859-jr93-m5j4) |
 | Why not reached | minimatch runs `firstPhasePreProcess` only at level 2 or more (`dist/esm/index.js`, the `optimizationLevel >= 2` branch); the default is 1. No installed package sets the option. Every pattern is fixed text from ESLint's and Stryker's defaults or from `eslint.config.js` and `stryker.config.json`, protected files. In full lint and mutation runs, the minimatch probe found every matcher, in every process, at level 1, and 0 runs of `firstPhasePreProcess` |
 | If this is wrong | A lint or mutation run could slow down until its job times out. That fails closed |
-| Ends when | Stryker and typescript-eslint accept minimatch 11. Then update eslint, Stryker and typescript-eslint together |
+| Ends when | Stryker accepts minimatch 11. Then update eslint, Stryker and typescript-eslint together |
 | Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above, with the eslint 10.15.0 change noted; renewed to 2027-01-13 |
 
 ## GHSA-w4fh-qvv9-3v23: mcp 1.29.0
@@ -199,6 +217,30 @@ Environment: `main` at `36730f2`, OSV-Scanner 2.7.0, semgrep 1.181.0 with mcp 1.
 | Ends when | A semgrep release allows opentelemetry 1.45.2 or later |
 | Log | 2026-11-13: GitHub published it at 16:43 UTC and OSV had it by 17:00, after the candidate run of `79f0f06` passed sca at about 16:53. It failed `main`'s sca at 19:10. Listed by the owner's hand-signed `a6de08a` until 2026-12-08 (`docs/notes/sca-mf5v.md`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
 
+## GHSA-c859-jr93-m5j4: minimatch 10.2.6
+
+| | |
+|---|---|
+| What | minimatch 10.2.6 in `package-lock.json`. "minimatch.escape() output matches more or less than the literal input" (OSV's summary): `escape()` leaves a leading `!` (negation) or `#` (comment) unescaped; brace expansion undoes an escaped backslash when the pattern also holds a `{...}` group, so an escaped `*` becomes a wildcard; and with `windowsPathsNoEscape` and `magicalBraces` it turns braces into a class that brace expansion breaks. Affects 7.4.0 up to 11.0.8. CVSS 5.4 |
+| Needs | A caller that builds a pattern with `minimatch.escape()` from text an attacker chooses, and matches with it |
+| Why not fixed | Every 10.x is affected, and 10.2.6 is the last. @stryker-mutator/core 10.1.1, its latest on npm (2026-10-23), requires `~10.2.4`. The other dependents' latest releases accept 11: eslint 10.17.0 and @eslint/config-array 0.23.7 require `^11.0.5`, and @typescript-eslint/typescript-estree 8.75.0, of 2026-12-07, `^11.0.1`. Installed: eslint 10.13.0, config-array 0.23.5, Stryker 10.0.0 and typescript-estree 8.72.0. Read from https://registry.npmjs.org on 2026-12-13 |
+| Why not reached | No repository code imports minimatch. In the installed eslint, @eslint/config-array, Stryker and typescript-estree, its only dependents, no file calls `escape` or imports it. ESLint's `spaced-comment` rule has an `escape()` of its own, unrelated. In a full lint run and a full mutation run, the extended minimatch probe logged 0 calls of `escape()`: 2 processes in the lint run, and 7 processes and their worker threads in the mutation run |
+| If this is wrong | A lint or mutation run could include or skip a file it should not. The patterns are fixed text in ESLint's and Stryker's defaults and in `eslint.config.js` and `stryker.config.json`, which are protected paths |
+| Ends when | Stryker accepts minimatch 11.0.8 or later. Then update eslint, Stryker and typescript-eslint together, which also retires GHSA-g3hv-75wg-m249 |
+| Log | 2026-12-01: OSV published it at 18:06 UTC (https://api.osv.dev/v1/vulns/GHSA-c859-jr93-m5j4). 2026-12-13: the sca check found it on `main` at `e0b5e6d`. First listed, until 2027-01-13, with the others |
+
+## GHSA-53pm-wgxf-c6qf: wcmatch 8.5.2
+
+| | |
+|---|---|
+| What | wcmatch 8.5.2 in `scripts/ci/requirements.txt`. "Polynomial-time ReDoS when matching untrusted names against multi-star patterns (default flags)" (OSV's summary): each `*` becomes a lazy `.*?`, so a pattern with k stars in one path segment takes O(n^k) time to reject a crafted name of length n. Affects every release before 11.2. CVSS 5.9 |
+| Needs | A pattern with several `*` in one path segment, and a long name an attacker chooses |
+| Why not fixed | semgrep, from 1.181.0, our pin, through 1.189.0, the latest on PyPI (2026-12-09), requires `wcmatch~=8.3`, below 9. wcmatch's latest is 13.0. Read from https://pypi.org/pypi/semgrep/json and `.../semgrep/<version>/json` on 2026-12-13 |
+| Why not reached | semgrep 1.181.0 imports wcmatch only in `semgrep/target_manager.py`, and calls only `glob.globmatch`, with `GLOBSTAR` and `DOTGLOB`, from `TargetManager._globmatch`. It matches the `paths` include and exclude patterns of p/default rules against the checkout's file paths. In a full sast run, the extended Python probe logged 108 distinct patterns and 18,028 calls, 0.19 s in all; the slowest call took 1.8 ms. No pattern held more than two `*` in one segment; 8 held two, such as `**/*npmrc*`. No pattern held a `**` between two other segments either, a case the probe's star count leaves out. Against those 8, crafted 255-byte names and one 4,095-byte path of 16 such segments each took at most 0.6 ms. For scale, on the same machine, a 255-byte name took 55 ms against a three-star segment and 3.0 s against the advisory's four-star one |
+| If this is wrong | semgrep fetches p/default at each run, so a rule could add a pattern with more stars. A commit could then add a crafted file name and slow the sast check until its job times out. That fails closed |
+| Ends when | A semgrep release allows wcmatch 11.2 or later |
+| Log | 2026-11-20: OSV published it at 23:49 UTC (https://api.osv.dev/v1/vulns/GHSA-53pm-wgxf-c6qf). 2026-12-13: the sca check found it on `main` at `e0b5e6d`. First listed, until 2027-01-13, with the others |
+
 ## Probe code
 
 ### Python import and call probe: `py/sitecustomize.py`
@@ -238,6 +280,35 @@ if _log:
             _w(("IMPORT " if in_import else "CALL ") + mod + ":" + code.co_qualname)
     _mon.register_callback(_tool, _mon.events.PY_START, _start)
     _mon.set_events(_tool, _mon.events.PY_START)
+    # GHSA-53pm-wgxf-c6qf: wraps wcmatch.glob.globmatch, which semgrep calls through its module attribute, and logs at
+    # exit each distinct pattern with its calls, the most `*` in one path segment other than a `**` segment, the
+    # longest path it was matched against, and its total and slowest time in seconds.
+    try:
+        import atexit, time
+        from wcmatch import glob as _wg
+    except ImportError:
+        _wg = None
+    if _wg is not None:
+        _orig_globmatch = _wg.globmatch
+        _stats = {}
+        def _globmatch(filename, patterns, *args, **kwargs):
+            t = time.perf_counter()
+            try:
+                return _orig_globmatch(filename, patterns, *args, **kwargs)
+            finally:
+                d = time.perf_counter() - t
+                for p in [patterns] if isinstance(patterns, (str, bytes)) else list(patterns):
+                    s = _stats.setdefault(str(p), [0, 0.0, 0.0, 0])
+                    s[0] += 1
+                    s[1] += d
+                    s[2] = max(s[2], d)
+                    s[3] = max(s[3], len(str(filename)))
+        _wg.globmatch = _globmatch
+        def _dump():
+            for p, (n, total, slowest, longest) in sorted(_stats.items()):
+                stars = max((seg.count("*") for seg in p.split("/") if seg != "**"), default=0)
+                _w(f"GLOBMATCH stars={stars} calls={n} total={total:.4f} slowest={slowest:.6f} longest={longest} pattern={p!r}")
+        atexit.register(_dump)
 ```
 
 The filter also matches semgrep's own `semgrep/mcp/` helpers; read only lines whose module starts with `mcp/` or `opentelemetry/`.
@@ -268,6 +339,17 @@ for (const M of [esm.Minimatch, cjs.Minimatch]) {
     return first.apply(this, args);
   };
 }
+// GHSA-c859-jr93-m5j4: logs every call to escape(), the advisory's function, made through minimatch.escape in either
+// build or through the CommonJS export, which reads escape.js's exports at call time. An ES module's named import of
+// escape cannot be wrapped; no installed dependent imports it ("Changes on 2026-12-13").
+const counted = (f) => function (...args) {
+  log(`ESCAPE ${JSON.stringify(args[0])}`);
+  return f.apply(this, args);
+};
+const cjsEscape = createRequire(import.meta.url)(`${root}/node_modules/minimatch/dist/commonjs/escape.js`);
+cjsEscape.escape = counted(cjsEscape.escape);
+cjs.minimatch.escape = counted(cjs.minimatch.escape);
+esm.minimatch.escape = counted(esm.minimatch.escape);
 ```
 
 ### zod settings probe: `zod-probe.mjs`
@@ -323,14 +405,18 @@ jq '{network: {allowedDomains: .allowedDomains, deniedDomains: []},
 node "$PROBES/zod-probe.mjs" "$PROBES/srt.json"
 ```
 
-What each log should show: no line with ` CALL mcp/` and none with `from_header` or `TraceContextTextMapPropagator` in `sast.log`, and no `FIRSTPHASE` and no `level=` other than `level=default(1)` in `lint.log` and `mutation.log`:
+What each log should show: no line with ` CALL mcp/` and none with `from_header` or `TraceContextTextMapPropagator` in `sast.log`, and no `GLOBMATCH` line with more than `stars=2`; and no `FIRSTPHASE`, no `ESCAPE` and no `level=` other than `level=default(1)` in `lint.log` and `mutation.log`. An empty result proves nothing on its own: `sast.log` must hold `GLOBMATCH` lines, which the Python probe writes only when semgrep exits normally, and each log must hold a `START` line for every process the check runs:
 
 ```bash
 grep -cE ' CALL mcp/|from_header|TraceContextTextMapPropagator' "$PROBES/sast.log"
 ```
 
 ```bash
-grep -h -oE 'FIRSTPHASE|level=[^ ]+' "$PROBES/lint.log" "$PROBES/mutation.log" | sort | uniq -c
+grep -oE 'GLOBMATCH stars=[0-9]+' "$PROBES/sast.log" | sort | uniq -c
+```
+
+```bash
+grep -h -oE 'FIRSTPHASE|ESCAPE|level=[^ ]+' "$PROBES/lint.log" "$PROBES/mutation.log" | sort | uniq -c
 ```
 
 ### picomatch glob probe: `picomatch-probe.cjs`
