@@ -93,3 +93,7 @@ A validator subagent read the diff, the changed tree, SPEC-001-R235 and R236 and
 | low | The date 2026-12-14 in the signed rows may not be the day the commit lands | Not fixed. It is the date of the owner's decision, as the spec's other amendments are dated |
 | note | The diff showed no LAND.txt | `proposals/factory-doc/LAND.txt` stages it; the reviewer saw only the diff |
 | note | The backlog still gave the Pages address to factory-mov | Already recorded in both items on 2026-12-14 |
+
+### Landed
+
+The owner landed the batch on 2026-12-14 as `a713bbb`, signed. Candidate run 49351335304 on `candidate/land-factory-doc` and main run 49352120266 passed, and main's deploy was skipped. Each landed file equals the preflighted copy. `factory-doc` stays open until the owner's README opening paragraph lands.
