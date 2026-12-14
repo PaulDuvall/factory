@@ -245,6 +245,23 @@ Every other check that reads the manifest prints the same line when the manifest
 
 `tenant.json`, `floors.json`, `scripts/checks.ts`, `scripts/ci/producer.ts`, `specs/SPEC-001-delivery-pipeline.md` (R1 amended, "Tenant manifest" section, R239 to R241), `specs/protected-paths.txt`, `CLAUDE.md` (check order, file map, command), `README.md` (16 checks), `traceability.md`, `video/build.ts` and `video/explanations.yaml` (the manifest check in the video's order), the new `test/manifest.test.ts`, eight changed test files, and `docs/progress.json` and `docs/progress.svg` for the tree after landing.
 
+### Preflight
+
+In a scratch worktree at `9a2c173` with every move in `LAND.txt` applied, as `land.sh` applies them. The owner's Mac was simulated: a Homebrew-style `node@24` first on PATH under `/opt/homebrew/opt/`, a `seq` that prints `1` and `0` for `seq 0`, and a symlinked `TMPDIR`.
+
+| Step | Result |
+|---|---|
+| `tsc --noEmit` | pass |
+| ESLint on the moved code and every test file | pass |
+| Vitest, every test | 29 files, 468 tests pass |
+| manifest, secrets, allowlist, workflows, sast, trace and slides checks | pass |
+| `docs/progress.json` and `docs/progress.svg` against `npm run progress` on that tree | equal |
+| `git apply --check` on scenario patches that touch a moved file | none touches one |
+| `npm run scenarios`, `main` at `a6c9b62` and the batch tree | the same check and line for all 19 local scenarios. On the batch tree, each scenario's worktree set `SIGNATURES_BASELINE` to the batch commit, uncommitted, to stand in for the approver's signature on the landing commit |
+| signatures check | not run on the stand-in: its batch commit is unsigned, as the landing commit is until the approver signs it |
+
+`test/doctor.test.ts` fails when `TMPDIR` or PATH holds this container's scratchpad path, whose name has 12 digits. It fails the same way on `main`, and passes with stand-in paths that hold none.
+
 ### Independent review
 
 A validator subagent got the spec rows, the code, the tests and the diff, not this note. It could not run anything.
