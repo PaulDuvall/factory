@@ -7,7 +7,7 @@
 // the working directory. In this repository they are the same tree.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -546,7 +546,7 @@ export function deployTipId(deployed: string, remote: string | undefined): strin
 const MAIN = "refs/heads/main";
 const CANDIDATE = /^refs\/heads\/candidate\/.+$/;
 // A receipt field: one printable line with no control, format, line or paragraph separator, so it cannot end the summary fence or start a workflow command.
-const ONE_LINE = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]{1,200}$/u, SPEC_ID = /^SPEC-\d{3}-R\d+$/;
+const ONE_LINE = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]{1,200}$/u;
 
 /** Predicate types every receipt needs; gh verifies one per call. A later slice reads them from the policy. @requirement SPEC-001-R50 */
 export const RECEIPT_TYPES = ["https://slsa.dev/provenance/v1", "https://github.com/PaulDuvall/who-gets-the-keys/provenance/v2"] as const;
@@ -610,7 +610,7 @@ interface ReceiptRecord { commit: string; spec_ids: string[]; agent: string; mod
  * requirement IDs of the manifest's pattern (SPEC-001-R241), and its model is `not recorded` (owner decision D3).
  * @requirement SPEC-001-R45 @requirement SPEC-001-R55
  */
-export function receiptRecord(predicate: unknown, commit: string, ids: IdMatcher = { test: (id) => SPEC_ID.test(id) }): ReceiptRecord | undefined {
+export function receiptRecord(predicate: unknown, commit: string, ids: IdMatcher): ReceiptRecord | undefined {
   const commits = (predicate as { commits?: unknown } | null)?.commits;
   return (Array.isArray(commits) ? (commits as Partial<Record<keyof ReceiptRecord, unknown>>[]) : []).find((r): r is ReceiptRecord => r?.commit === commit
     && typeof r.agent === "string" && ONE_LINE.test(r.agent) && r.model === "not recorded" && Array.isArray(r.spec_ids) && r.spec_ids.every((id) => typeof id === "string" && ids.test(id)));
@@ -1469,4 +1469,15 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await main(process.argv.slice(2));
+// Run only when Node started this file. Compare real paths: import.meta.url is percent-encoded and resolves links, and
+// process.argv[1] does neither, so comparing the URL with "file://" and the argument ran nothing, and exited 0, for a
+// checkout path with a space, a link or a non-ASCII character.
+const startedAsProgram = (): boolean => {
+  const arg = process.argv[1];
+  try {
+    return arg !== undefined && realpathSync(arg) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+if (startedAsProgram()) process.exitCode = await main(process.argv.slice(2));

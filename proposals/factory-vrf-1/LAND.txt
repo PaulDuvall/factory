@@ -5,11 +5,14 @@
 # lockfile. In this repository the two roots are the same tree, so every check passes as before.
 # No workflow and no AWS change. Batch notes: docs/notes/factory-vrf-1.md.
 message: checks: read factory files from the factory's checkout, and refuse tenant scanner configuration (owner, 2026-12-14)
+spec: SPEC-001-R1
 spec: SPEC-001-R2
 spec: SPEC-001-R4
 spec: SPEC-001-R8
 spec: SPEC-001-R9
 spec: SPEC-001-R10
+spec: SPEC-001-R13
+spec: SPEC-001-R55
 spec: SPEC-001-R240
 spec: SPEC-001-R241
 move: SPEC-001-delivery-pipeline.md specs/SPEC-001-delivery-pipeline.md

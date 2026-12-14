@@ -13,7 +13,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-014-R5 | `test/export.acceptance.test.ts` | test, mutation | — |
 | SPEC-014-R6 | `test/export.performance.test.ts` | test | — |
 | SPEC-014-R7 | `test/export.acceptance.test.ts` | test, mutation | — |
-| SPEC-001-R1 | `test/checks.test.ts` | checks (runner) | — |
+| SPEC-001-R1 | `test/checks.test.ts`, `test/two-roots.test.ts` | checks (runner) | — |
 | SPEC-001-R2 | `test/checks.test.ts`, `test/two-roots.test.ts` | secrets | — |
 | SPEC-001-R3 | `test/checks.test.ts` | allowlist | — |
 | SPEC-001-R4 | `test/checks.test.ts`, `test/two-roots.test.ts` | workflows | — |
@@ -27,7 +27,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-001-R234 | `test/sca-exceptions.test.ts` | sca | — |
 | SPEC-001-R11 | `test/checks.test.ts` | trace | — |
 | SPEC-001-R12 | `test/checks.test.ts`, `test/signatures.test.ts` | signatures | — |
-| SPEC-001-R13 | `test/checks.test.ts` | slides | — |
+| SPEC-001-R13 | `test/checks.test.ts`, `test/two-roots.test.ts` | slides | — |
 | SPEC-001-R14 | `test/checks.test.ts` | ratchet | — |
 | SPEC-001-R15 | `test/checks.test.ts`, `test/test-check.test.ts` | test | — |
 | SPEC-001-R16 | `test/checks.test.ts` | mutation | — |

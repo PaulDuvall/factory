@@ -11,7 +11,7 @@ import {
   COMMANDS, CheckFailure, ORDER, SIGNATURES_BASELINE, allowedNames, approversFor, belowBaseline, attestationArgs, changedFiles, dependencyNames, destructiveChanges, exportsOf, failedTestFiles,
   guardedBy, jobBlock, lockfilePaths, lowered, protectedPaths, pipelineCacheFinding, pipelineNpmFinding, mutationId, names, requirementIds, sha256, signatureId, slideNumbers, snapshotBody, topAdvisory, verifySigned,
   RECEIPT_LIMIT, RECEIPT_TYPES, pinArgs, receiptLines, receiptPin, receiptRecord, verifiedStatement,
-  deployTipId, loadManifest,
+  deployTipId, idMatcher, loadManifest,
 } from "../scripts/checks.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -380,9 +380,13 @@ describe("SPEC-001 checks", () => {
       expect(verifiedStatement(JSON.stringify([...decoys, verified(V2, { commits: [record] })]), V2, ZIP, SHA, REF)?.predicate).toEqual({ commits: [record] });
       for (const out of [JSON.stringify(decoys), "", "not json", "{}"]) expect(verifiedStatement(out, V2, ZIP, SHA, REF)).toBeUndefined();
       expect(verifiedStatement(JSON.stringify([verified(V2, { commits: [record] }, "")]), V2, "", SHA, REF)).toBeUndefined();
-      expect(receiptRecord({ commits: [{ ...record, commit: "f".repeat(40) }, record] }, SHA)).toEqual(record);
+      const ids = idMatcher(loadManifest());
+      expect(receiptRecord({ commits: [{ ...record, commit: "f".repeat(40) }, record] }, SHA, ids)).toEqual(record);
       const unsafe = [{ spec_ids: "SPEC-001-R45" }, { spec_ids: ["SPEC-001-R45\n x"] }, { agent: "Claude Code\n ```\n **x**\n <!--" }, { agent: "a\rb" }, { agent: "a\u202eb" }, { agent: "" }, { model: "claude-opus-5-5" }];
-      for (const fields of unsafe) expect(receiptRecord({ commits: [{ ...record, ...fields }] }, SHA)).toBeUndefined();
+      for (const fields of unsafe) expect(receiptRecord({ commits: [{ ...record, ...fields }] }, SHA, ids)).toBeUndefined();
+      // The tenant's ID form decides, not this repository's (SPEC-001-R241).
+      expect(receiptRecord({ commits: [{ ...record, spec_ids: ["REQ-7"] }] }, SHA, idMatcher({ specs: { dir: "r/", id: "REQ-\\d+" } }))).toEqual({ ...record, spec_ids: ["REQ-7"] });
+      expect(receiptRecord({ commits: [record] }, SHA, idMatcher({ specs: { dir: "r/", id: "REQ-\\d+" } }))).toBeUndefined();
     });
 
     it("SPEC-001-R55 the receipt check prints seven verified lines to stdout and appends them to the run summary, labels the signer editable by the agent, and fails closed when gh exits 0 but nothing matches; SPEC-001-R56 deploy refuses a candidate", () => {
@@ -396,6 +400,11 @@ describe("SPEC-001 checks", () => {
       expect([check(good), check(good), read(join(dir, "summary"))]).toEqual([...Array(2).fill(`${lines.join("\n")}\n`), ["## Receipt", "", "```text", ...lines, "```", ""].join("\n").repeat(2)]);
       expect([check([verified(SLSA, {}, "0".repeat(64)), ...good.slice(1)]), check(good, "deploy")]).toEqual(Array(2).fill(`CHECK receipt FAILED: missing ${SLSA}\n`));
       expect(receiptLines("z", ZIP, { ...record, agent: "none reported", spec_ids: [] }, "s", 2).slice(2, 5)).toEqual(["AGENT    none reported", "MODEL    not recorded", "SPEC     none reported"]);
+      // SPEC-001-R241: the check judges requirement IDs with the manifest's specs.id, so a tenant's own form passes and this repository's fails.
+      writeFileSync(join(dir, "tenant.json"), JSON.stringify({ ...(JSON.parse(read("tenant.json")) as Record<string, unknown>), specs: { dir: "specs/", id: "REQ-\\d+" } }));
+      const theirs = [verified(SLSA), verified(V2, { commits: [{ ...record, spec_ids: ["REQ-7"] }] })];
+      expect(check(theirs).split("\n")[4]).toBe("SPEC     REQ-7");
+      expect(check(good)).toBe(`CHECK receipt FAILED: missing ${V2}\n`);
     });
   });
 

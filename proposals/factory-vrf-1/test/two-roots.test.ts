@@ -54,9 +54,9 @@ const calls = (): Call[] => {
   }
   return out;
 };
-const run = (check: string) => {
+const run = (check: string, ...args: string[]) => {
   rmSync(log, { force: true });
-  const r = spawnSync(process.execPath, [CHECKS, check], { cwd: tenant, encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env["PATH"] ?? ""}`, LOG: log } });
+  const r = spawnSync(process.execPath, [CHECKS, check, ...args], { cwd: tenant, encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env["PATH"] ?? ""}`, LOG: log } });
   return { status: r.status, stdout: r.stdout, calls: calls() };
 };
 
@@ -118,5 +118,35 @@ describe("SPEC-001-R241 two roots: the tenant's tree, the factory's scanner conf
     expect(r.status).toBe(0);
     expect(r.calls.map((c) => c.name)).toEqual(["terraform", "terraform", "terraform", "tflint", "tflint"]);
     for (const c of r.calls.filter((x) => x.name === "tflint")) expect(c.args.slice(-2)).toEqual(["--config", join(FACTORY_ROOT, ".tflint.hcl")]);
+  }, SLOW);
+
+  it("SPEC-001-R13 judges the factory's practices, slide snapshot, scenarios and listed files from its checkout, so a tenant without them passes", () => {
+    expect(run("slides")).toEqual({ status: 0, stdout: "", calls: [] });
+  }, SLOW);
+
+  it("SPEC-001-R1 runs the checks, and prints the failure line, when started through a path to the factory's checkout that holds a space and a link", () => {
+    const linked = join(root, "my factory");
+    symlinkSync(FACTORY_ROOT, linked);
+    writeFileSync(join(tenant, ".gitleaksignore"), "x\n");
+    const r = spawnSync(process.execPath, [join(linked, "scripts/checks.ts"), "secrets"], { cwd: tenant, encoding: "utf8" });
+    rmSync(join(tenant, ".gitleaksignore"));
+    expect([r.status, r.stdout]).toEqual([1, "CHECK secrets FAILED: .gitleaksignore\n"]);
+  }, SLOW);
+
+  it("SPEC-001-R241 the irreversible check reads the approvers file the tenant's manifest names", () => {
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: tenant, encoding: "utf8" });
+    execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", join(root, "key")]);
+    const pub = read(join(root, "key.pub")).split(" ").slice(0, 2).join(" ");
+    const manifest = JSON.parse(read(join(tenant, "tenant.json"))) as Record<string, unknown>;
+    writeFileSync(join(tenant, "tenant.json"), JSON.stringify({ ...manifest, approvers: "keys/allowed-signers" }));
+    git("add", "tenant.json");
+    git("-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen", "-c", `user.signingkey=${join(root, "key")}`, "commit", "-q", "-S", "-m", "signed");
+    writeFileSync(join(tenant, "plan.json"), JSON.stringify({ resource_changes: [{ address: "aws_dynamodb_table.t", type: "aws_dynamodb_table", change: { actions: ["delete", "create"] } }] }));
+    // The key is in approvers.txt, which this manifest does not name, so the change is refused until the named file holds it.
+    writeFileSync(join(tenant, "approvers.txt"), `t@example.invalid namespaces="git" ${pub}\n`);
+    expect(run("irreversible", "plan.json")).toMatchObject({ status: 1, stdout: "CHECK irreversible FAILED: aws_dynamodb_table.t\n" });
+    mkdirSync(join(tenant, "keys"));
+    writeFileSync(join(tenant, "keys/allowed-signers"), `t@example.invalid namespaces="git" ${pub}\n`);
+    expect(run("irreversible", "plan.json")).toMatchObject({ status: 0, stdout: "" });
   }, SLOW);
 });
