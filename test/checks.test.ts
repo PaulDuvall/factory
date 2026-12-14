@@ -1,14 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configDefaults } from "vitest/config";
 import eslintConfig from "../eslint.config.js";
 import baseVitest from "../vitest.config.ts";
 import strykerVitest from "../vitest.stryker.config.ts";
 import {
-  COMMANDS, CheckFailure, ORDER, allowedNames, approversFor, attestationArgs, changedFiles, dependencyNames, destructiveChanges, exportsOf, failedTestFiles,
+  COMMANDS, CheckFailure, ORDER, SIGNATURES_BASELINE, allowedNames, approversFor, belowBaseline, attestationArgs, changedFiles, dependencyNames, destructiveChanges, exportsOf, failedTestFiles,
   guardedBy, jobBlock, lockfilePaths, lowered, protectedPaths, pipelineCacheFinding, pipelineNpmFinding, mutationId, names, requirementIds, sha256, signatureId, slideNumbers, snapshotBody, topAdvisory, verifySigned,
   RECEIPT_LIMIT, RECEIPT_TYPES, pinArgs, receiptLines, receiptPin, receiptRecord, verifiedStatement,
   deployTipId,
@@ -218,6 +218,70 @@ describe("SPEC-001 checks", () => {
       expect(approversFor(undefined, "own", false)).toBe("own");
       expect(approversFor(undefined, "own", true)).toBe("");
       expect(approversFor(undefined, undefined, false)).toBe("");
+    });
+  });
+
+  describe("SPEC-001-R12 signatures start after the baseline", () => {
+    // realpath: on macOS tmpdir() is under /var, a symlink, and checks.ts runs main() only when its path is the real one.
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "sig-baseline-")));
+    const repo = join(dir, "repo");
+    afterAll(() => rmSync(dir, { recursive: true, force: true }));
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
+    const commit = (path: string, text: string) => {
+      mkdirSync(join(repo, path, ".."), { recursive: true });
+      writeFileSync(join(repo, path), text);
+      git("add", path);
+      git("commit", "-q", "-m", path);
+      return git("rev-parse", "HEAD");
+    };
+    // Every commit is unsigned. approvers.txt holds a security-key type, so only the baseline decides what fails.
+    let a = "", b = "", c = "", d = "", merge = "";
+    beforeAll(() => {
+      mkdirSync(repo);
+      git("init", "-q", "-b", "main");
+      a = commit("approvers.txt", "t@example.com sk-ssh-ed25519@openssh.com AAAA\n");
+      b = commit("specs/a.md", "b");
+      c = commit("specs/a.md", "c");
+      git("checkout", "-q", "-b", "side", a);
+      d = commit("specs/side.md", "d");
+      git("checkout", "-q", "main");
+      git("merge", "-q", "--no-ff", "-m", "merge", "side");
+      merge = git("rev-parse", "HEAD");
+    });
+    // Runs the signatures check from a copy of scripts/checks.ts whose baseline is the given value.
+    const checkWith = (baseline: string, at: string) => {
+      const source = read("scripts/checks.ts");
+      const copy = source.replace(/^export const SIGNATURES_BASELINE = "[0-9a-f]{40}";$/m, `export const SIGNATURES_BASELINE = "${baseline}";`);
+      expect(copy).not.toBe(source);
+      writeFileSync(join(dir, "checks.ts"), copy);
+      git("checkout", "-q", "--detach", at);
+      const r = spawnSync(process.execPath, [join(dir, "checks.ts"), "signatures"], { cwd: repo, encoding: "utf8" });
+      return { status: r.status, line: r.stdout.trim() };
+    };
+
+    it("SPEC-001-R12 skips the baseline and every commit it reaches, and judges every later commit", () => {
+      expect(belowBaseline(b, repo)).toEqual(new Set([a, b]));
+      for (const later of [c, d, merge]) expect(belowBaseline(b, repo).has(later)).toBe(false);
+      expect(checkWith(c, c)).toEqual({ status: 0, line: "" });
+      expect(checkWith(b, c)).toEqual({ status: 1, line: "CHECK signatures FAILED: unsigned change to specs/" });
+      expect(checkWith(c, merge)).toEqual({ status: 1, line: "CHECK signatures FAILED: unsigned change to specs/" });
+      expect(checkWith(d, merge)).toEqual({ status: 1, line: "CHECK signatures FAILED: unsigned change to specs/" });
+      expect(checkWith(merge, merge)).toEqual({ status: 0, line: "" });
+    });
+
+    it("SPEC-001-R12 judges every commit when the baseline names no commit", () => {
+      expect(belowBaseline("0".repeat(40), repo).size).toBe(0);
+      expect(belowBaseline("--all", repo).size).toBe(0);
+      expect(belowBaseline(git("rev-parse", "HEAD^{tree}"), repo).size).toBe(0);
+      expect(checkWith("0".repeat(40), c)).toEqual({ status: 1, line: "CHECK signatures FAILED: unsigned change to approvers.txt" });
+    });
+
+    // Needs this checkout's full history, as the trace check does: in a shallow clone the baseline is missing.
+    it("SPEC-001-R12 names this repository's baseline by its full SHA, a commit HEAD reaches", () => {
+      expect(SIGNATURES_BASELINE).toMatch(/^[0-9a-f]{40}$/);
+      expect(belowBaseline(SIGNATURES_BASELINE).has(SIGNATURES_BASELINE)).toBe(true);
+      expect(spawnSync("git", ["merge-base", "--is-ancestor", SIGNATURES_BASELINE, "HEAD"]).status).toBe(0);
     });
   });
 

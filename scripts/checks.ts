@@ -305,6 +305,19 @@ export function changedFiles(commit: string, parent: string | undefined, cwd = "
   return r.stdout.split("\0").filter(Boolean);
 }
 
+// The commit the signatures check starts after (SPEC-001-R12). Owner decision, 2026-12-13: three commits up to this
+// one changed protected paths while the factory's checks were off, and no approver key signed them. The check does
+// not judge this commit or any commit it reaches. A commit that changes this constant cannot be reached from the
+// commit it names, so the check always judges it, and only an approver can move the baseline.
+export const SIGNATURES_BASELINE = "1f833bcabd53ea35ec8638ab734c1f3a3f7b77a3";
+
+// The commits at or below a baseline. None when it names no commit here, as in a shallow clone, so every commit is
+// judged and the check can only get stricter.
+export function belowBaseline(baseline: string, cwd = "."): Set<string> {
+  const r = tool(["git", "rev-list", "--end-of-options", `${baseline}^{commit}`], cwd);
+  return new Set(r.status === 0 ? r.stdout.split("\n").filter(Boolean) : []);
+}
+
 // The allowed signers that judge a commit: approvers.txt as of its first parent. Only the commit that first adds
 // approvers.txt, when no earlier commit had one, is judged by its own copy (SPEC-001-R12).
 export function approversFor(parentCopy: string | undefined, ownCopy: string | undefined, seenBefore: boolean): string {
@@ -911,13 +924,14 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   signatures() {
     const log = git("log", "--reverse", "--topo-order", "--format=%H %P");
     const format = git("rev-parse", "--show-object-format").trim();
+    const trusted = belowBaseline(SIGNATURES_BASELINE);
     let seen = false;
     for (const line of log.split("\n").filter(Boolean)) {
       const [commit = "", parent] = line.split(" ");
       const files = changedFiles(commit, parent);
       const paths = protectedPaths((parent ? show(parent, PROTECTED) : undefined) ?? "");
       const parentCopy = parent ? show(parent, "approvers.txt") : undefined;
-      if (files.some((f) => f.startsWith("specs/") || f === "approvers.txt" || guardedBy(f, paths) !== undefined)) {
+      if (!trusted.has(commit) && files.some((f) => f.startsWith("specs/") || f === "approvers.txt" || guardedBy(f, paths) !== undefined)) {
         const approvers = approversFor(parentCopy, show(commit, "approvers.txt"), seen);
         if (approvers === "" || !verifySigned(commit, approvers)) throw new CheckFailure("signatures", signatureId(files, paths));
         const required = requiredFlagsIn(parent ? show(parent, "scripts/checks.ts") : undefined);
