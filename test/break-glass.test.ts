@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 // endpoint the break-glass rule watches. These tests read the Terraform as text, as test/producer.test.ts does: the
 // repo has no HCL parser, and the iac check runs terraform validate on the same files.
 const read = (path: string) => readFileSync(path, "utf8");
-const iam = read("infra/sandbox/iam.tf");
-const main = read("infra/sandbox/main.tf");
+const iam = read("infra/factory/iam.tf");
+const main = read("infra/factory/main.tf");
 const org = read("infra/org/main.tf");
 
 // block: the text of one top-level block, from its header to the closing brace in column 0.
@@ -24,7 +24,7 @@ const statement = (text: string, sid: string): string => {
   return next < 0 ? text.slice(start) : text.slice(start, start + 1 + next);
 };
 const strings = (text: string): string[] => [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1] ?? "");
-const tfFiles = ["infra/sandbox", "infra/org"].flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".tf")).map((f) => join(dir, f)));
+const tfFiles = ["infra/factory", "infra/sandbox", "infra/org"].flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".tf")).map((f) => join(dir, f)));
 
 describe("SPEC-001-R217 break-glass is assumed only by its own IAM user, with MFA, and every use of that user is alarmed", () => {
   it("SPEC-001-R217 defines the break-glass user with no password, key, MFA seed, group or managed policy in Terraform", () => {
@@ -67,7 +67,7 @@ describe("SPEC-001-R217 break-glass is assumed only by its own IAM user, with MF
     expect(noOtherRole).toMatch(/NotResource = aws_iam_role\.break_glass\.arn/);
     expect(noOtherRole).not.toContain("Condition");
     // The profile aws-setup.sh writes calls STS in the Region the trust requires.
-    const region = /variable "region" \{[^}]*default\s+= "([^"]+)"/.exec(read("infra/sandbox/variables.tf"))?.[1];
+    const region = /variable "region" \{[^}]*default\s+= "([^"]+)"/.exec(read("infra/factory/variables.tf"))?.[1];
     expect(region).toBe("us-east-1");
     expect(read("scripts/bootstrap/aws-setup.sh")).toContain(`\nregion="${region}"\n`);
   });
@@ -149,10 +149,14 @@ describe("SPEC-001-R217 break-glass is assumed only by its own IAM user, with MF
     expect(all).not.toMatch(/kms_master_key_id\s+= "alias\/aws\/sns"/);
     expect(block(main, 'resource "aws_sns_topic" "break_glass"')).toContain("kms_master_key_id = aws_kms_key.break_glass_alarm.arn");
     // The topic is the key's only user, because EventBridge's grant cannot be scoped to the rule. Every key attribute
-    // names a key resource, never a literal ARN or alias, so a second user cannot hide behind one.
+    // names a key resource, never a literal ARN or alias, so a second user cannot hide behind one. The one exception is
+    // the tenant stack, which reads the sandbox key through the alias the factory stack points at it (backlog factory-stk).
     expect(all.split("aws_kms_key.break_glass_alarm").length - 1).toBe(1);
     const keyRefs = [...all.matchAll(/\b(kms_master_key_id|kms_key_id|kms_key_arn|target_key_id)\s+= (\S+)/g)].map((m) => [m[1], m[2]]);
-    expect(keyRefs.filter(([, value]) => !value?.startsWith("aws_kms_key."))).toEqual([]);
+    const viaAlias = "data.aws_kms_alias.sandbox.target_key_arn";
+    expect(keyRefs.filter(([, value]) => !value?.startsWith("aws_kms_key.") && value !== viaAlias)).toEqual([]);
+    expect([...all.matchAll(/data "aws_kms_alias" "(\w+)" \{\s*name = "([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([["sandbox", "alias/who-gets-the-keys-sandbox"]]);
+    expect(block(main, 'resource "aws_kms_alias" "sandbox"')).toMatch(/name\s+= "alias\/who-gets-the-keys-sandbox"\n\s+target_key_id = aws_kms_key\.sandbox\.key_id\n/);
     expect(keyRefs.filter(([, value]) => value?.startsWith("aws_kms_key.break_glass_alarm"))).toEqual([["kms_master_key_id", "aws_kms_key.break_glass_alarm.arn"]]);
     expect(all).not.toContain('data "aws_kms_key"');
     const key = block(main, 'resource "aws_kms_key" "break_glass_alarm"');

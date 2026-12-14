@@ -19,7 +19,7 @@ usage() {
   echo "           secret scanning, push protection, private vulnerability reporting, and GitHub Pages built by"
   echo "           GitHub Actions, which the factory-video workflow publishes to (SPEC-001-R235)."
   echo "  --vars   also set the secrets DEPLOY_ROLE_ARN, TRIAGE_ROLE_ARN, PROBE_ROLE_ARN and PRODUCER_ROLE_ARN and the"
-  echo "           variable PRODUCER_MODEL from infra/sandbox outputs, and the variable TRIAGE_MODEL from \$TRIAGE_MODEL."
+  echo "           variable PRODUCER_MODEL from infra/factory outputs, and the variable TRIAGE_MODEL from \$TRIAGE_MODEL."
   echo "           Then deletes any repository variable of those four role ARN names: GitHub masks a secret in run"
   echo "           logs and prints a variable in clear, and a role ARN holds the AWS account ID (SPEC-001-R86)."
   echo "           Refused on a public repository until sandbox and probe each have a required reviewer."
@@ -197,15 +197,15 @@ if [ "${1:-}" = "--vars" ]; then
     echo "The repository is ${visibility}, so deploys stop at the attestation check (D06)."
     echo "Make it public, then run this script again before the next push to main so sandbox and probe get a required reviewer."
   fi
-  outputs="$(terraform -chdir=infra/sandbox output -json)"
+  outputs="$(terraform -chdir=infra/factory output -json)"
   deploy="$(jq -r '.deploy_role_arn.value // empty' <<<"$outputs")"
   triage="$(jq -r '.triage_role_arn.value // empty' <<<"$outputs")"
   probe="$(jq -r '.probe_role_arn.value // empty' <<<"$outputs")"
   producer="$(jq -r '.producer_role_arn.value // empty' <<<"$outputs")"
   producer_model="$(jq -r '.producer_inference_profile.value // empty' <<<"$outputs")"
   if [ -z "$deploy" ] || [ -z "$triage" ] || [ -z "$probe" ] || [ -z "$producer" ] || [ -z "$producer_model" ]; then
-    echo "infra/sandbox lacks one of the outputs deploy_role_arn, triage_role_arn, probe_role_arn, producer_role_arn and"
-    echo "producer_inference_profile. Apply infra/sandbox first. Nothing set."
+    echo "infra/factory lacks one of the outputs deploy_role_arn, triage_role_arn, probe_role_arn, producer_role_arn and"
+    echo "producer_inference_profile. Apply infra/factory first. Nothing set."
     exit 1
   fi
   model="${TRIAGE_MODEL:?set TRIAGE_MODEL to the Bedrock model or inference profile ID for triage}"

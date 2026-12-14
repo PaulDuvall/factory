@@ -43,7 +43,7 @@ Snapshot: `specs/source-of-record/slides.txt`, body SHA-256 `f78bb192ae51591962c
 | R35 | 11 | Pipeline drift freezes deploys | check `workflows` runs on every push; nothing freezes later deploys. Proposed in decision 0006: an unsigned pipeline change on `main` becomes a history finding that freezes deploys, SPEC-001-R157 to R159, B62 to B64. A failed read publishes no report, so the freeze fails closed, SPEC-001-R195, B78 | partial |
 | R36 | 11 | Spec drift freezes deploys | check `signatures` fails every run after an unsigned spec change, B4; a signed fix-forward does not lift it, because the check reads all history. Proposed in decision 0006: an unsigned spec change on `main` becomes a history finding, and the freeze check refuses deploys while it is open, SPEC-001-R157 to R159, B64 | partial |
 | R37 | 11 | Break-glass is a separate, alarmed path | break-glass role and EventBridge alarm in `infra/` | covered |
-| R38 | 11 | Detection runs in a security account the pipeline can't touch | none; the only detector is in the workload account, applied by a person with the break-glass role (`infra/sandbox/iam.tf`). Proposed in decision 0006: a security account that no workload principal can act on, SPEC-001-R154, B59, and that trusts no outside principal, SPEC-001-R197, B80. It reads the workload through a read-only drift-read role, SPEC-001-R155, B60 | not covered |
+| R38 | 11 | Detection runs in a security account the pipeline can't touch | none; the only detector is in the workload account, applied by a person with the break-glass role (`infra/factory/iam.tf`). Proposed in decision 0006: a security account that no workload principal can act on, SPEC-001-R154, B59, and that trusts no outside principal, SPEC-001-R197, B80. It reads the workload through a read-only drift-read role, SPEC-001-R155, B60 | not covered |
 | R39 | 12 | The human's fix runs the same pipeline as the agent's | `pipeline.yml` has one path for every commit | covered |
 | R40 | 12 | Telemetry closes the loop, in hours | none | not covered |
 | R41 | 12 | Risk tiers, set in the room, route every change | none | not covered |
@@ -80,7 +80,7 @@ Controls the repo demonstrates that no audience slide names. They count toward n
 
 | # | Control | Demonstrated by | Status |
 |---|---|---|---|
-| C01 | Infrastructure as code is checked before deploy | check `iac`: `terraform fmt -check`, `terraform validate` and tflint in `infra/sandbox` and `infra/org` | covered |
+| C01 | Infrastructure as code is checked before deploy | check `iac`: `terraform fmt -check`, `terraform validate` and tflint in `infra/factory`, `infra/sandbox` and `infra/org` | covered |
 | C02 | Separation of duties: the agent cannot approve its own change | agent commits are unsigned; changes to `specs/` and protected paths need an approver-signed commit, check `signatures`; the `validator` subagent works in its own context but is advisory. The owner's own changes are self-approved: `github.sh` sets `prevent_self_review` to false | partial |
 | C03 | An agent that reads untrusted input cannot propose spec or pipeline changes | the triage agent's job has `contents: read` and `issues: read`, so it cannot write `proposals/`; a separate job with no agent applies its label. A coding session that reads an issue can still write a proposal | partial |
 | C04 | The model is pinned | triage runs `--model ${{ vars.TRIAGE_MODEL }}`, a full model ID set by `github.sh --vars`; agent commits record no model in provenance (D05); no canary for a new model | partial |

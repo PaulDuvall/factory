@@ -27,11 +27,11 @@ usage() {
   echo "                      the break-glass user's access key goes in profile <BREAK_GLASS_PROFILE>-user"
   echo "  First it checks the tools, the working tree, both accounts, the organization and Bedrock, changing nothing."
   echo "  After one confirm it runs scripts/bootstrap/aws.sh in the sandbox account, builds the Lambda artifact,"
-  echo "  plans infra/sandbox, shows the plan and applies that saved plan once you agree. Then it subscribes"
-  echo "  ALERT_EMAIL to the break-glass topic. While the SCP is not attached, it gives the break-glass user the TOTP"
-  echo "  device you add to your YubiKey and one access key, and writes the two break-glass CLI profiles. Then it"
-  echo "  creates infra/org's state bucket in the management account, plans, shows and applies infra/org the same"
-  echo "  way, and runs scripts/bootstrap/github.sh --vars."
+  echo "  plans infra/factory, then infra/sandbox, shows each plan and applies that saved plan once you agree."
+  echo "  Then it subscribes ALERT_EMAIL to the break-glass topic. While the SCP is not attached, it gives the"
+  echo "  break-glass user the TOTP device you add to your YubiKey and one access key, and writes the two break-glass"
+  echo "  CLI profiles. Then it creates infra/org's state bucket in the management account, plans, shows and applies"
+  echo "  infra/org the same way, and runs scripts/bootstrap/github.sh --vars."
   echo "  A rerun skips what exists. It never runs terraform destroy."
 }
 
@@ -50,14 +50,16 @@ refuse() { summary_result="refused, nothing changed: $(first_line "$@")"; printf
 # The summary's lines, set as the run goes and printed when it ends (SPEC-001-R225).
 summary_result=""
 summary_head=""
+summary_factory="not reached"
 summary_sandbox="not reached"
 summary_alert="not reached"
 summary_break_glass="not reached"
 summary_org="not reached"
 summary_github="not reached"
-# plan_status <dir> <text>: the summary line of infra/sandbox or infra/org.
+# plan_status <dir> <text>: the summary line of infra/factory, infra/sandbox or infra/org.
 plan_status() {
   case "$1" in
+    infra/factory) summary_factory="$2" ;;
     infra/sandbox) summary_sandbox="$2" ;;
     infra/org) summary_org="$2" ;;
   esac
@@ -139,7 +141,7 @@ print_summary() {
     say "--- aws-setup.sh summary: paste this to the agent ---" "result: ${summary_result:-ended}"
     # Ten characters of a SHA can never be twelve digits, which the next step would take for an account ID.
     [ -z "$summary_head" ] || say "commit: ${summary_head}"
-    say "infra/sandbox: ${summary_sandbox}" "alert email: ${summary_alert}" "break-glass: ${summary_break_glass}" \
+    say "infra/factory: ${summary_factory}" "infra/sandbox: ${summary_sandbox}" "alert email: ${summary_alert}" "break-glass: ${summary_break_glass}" \
       "infra/org: ${summary_org}" "GitHub secrets and variables: ${summary_github}" "---"
   } | tr -d '\000-\010\013-\037\177' | sed -E -e 's/(^|[^0-9A-Za-z])[0-9]{12}([^0-9A-Za-z]|$)/\1<account>\2/g' \
     -e 's/(^|[^0-9A-Za-z])[0-9]{12}([^0-9A-Za-z]|$)/\1<account>\2/g' |
@@ -268,8 +270,8 @@ cd "$top"
 dirty="$(git status --porcelain)"
 [ -z "$dirty" ] || refuse "The working tree is not clean. Commit, stash or remove these first:" "$dirty"
 # git status omits ignored files. .gitignore ignores *.tfvars and *.tfvars.json, which Terraform can load on its own.
-tfvars="$(git ls-files --others --ignored --exclude-standard -- infra/sandbox infra/org |
-  grep -E '^infra/(sandbox|org)/[^/]*\.tfvars(\.json)?$' | shown || true)"
+tfvars="$(git ls-files --others --ignored --exclude-standard -- infra/factory infra/sandbox infra/org |
+  grep -E '^infra/(factory|sandbox|org)/[^/]*\.tfvars(\.json)?$' | shown || true)"
 [ -z "$tfvars" ] || refuse "Terraform would load these ignored variable files, so the plan would differ from the pipeline's:" \
   "$tfvars" "Move them out of the repository, then run this again."
 git fetch -q origin 2>"$work/err" || refuse "git fetch origin failed: $(last_error)"
@@ -397,7 +399,8 @@ say "" "Checks passed. Nothing has changed yet." "" \
   "  state bucket ${sandbox_bucket} ${sandbox_bucket_plan}" \
   "  GitHub OIDC provider ${oidc_plan}"
 [ -z "$form" ] || say "  the Anthropic first-time-use form ${form} is submitted to Bedrock"
-say "  infra/sandbox is planned with the Lambda artifact built here at ${head:0:12}; you review the plan before it applies" \
+say "  infra/factory, then infra/sandbox with the Lambda artifact built here at ${head:0:12}, are planned;" \
+  "  you review each plan before it applies" \
   "  ${email} is subscribed to break-glass alerts, unless it already has a subscription" \
   "  the break-glass user gets a TOTP device and one access key if it lacks them, while the SCP is not attached;" \
   "  you add the device to your YubiKey. Profiles ${bg_profile} and ${bg_user_profile} are written to your AWS config" \
@@ -406,12 +409,12 @@ say "  infra/sandbox is planned with the Lambda artifact built here at ${head:0:
   "  infra/org is planned: SCP ${scp_name} attached to ${sandbox_id}; you review the plan before it applies"
 if [ -n "$attached" ]; then
   say "  The SCP is already attached (${attached}), so profile ${sandbox_profile} cannot write the export Lambda," \
-    "  its table, its log group or the who-gets-the-keys roles. A sandbox plan that changes them fails at apply."
+    "  its table, its log group or the who-gets-the-keys roles. A plan that changes them fails at apply."
 fi
 say "GitHub ${repo}, through scripts/bootstrap/github.sh --vars:" \
   "  repository settings, environments sandbox, probe and producer, ruleset \"protect main\", the secrets" \
   "  DEPLOY_ROLE_ARN, TRIAGE_ROLE_ARN, PROBE_ROLE_ARN and PRODUCER_ROLE_ARN and the variable PRODUCER_MODEL from" \
-  "  infra/sandbox, the variable TRIAGE_MODEL=${model}, and deleting any variable of a role ARN's name" \
+  "  infra/factory, the variable TRIAGE_MODEL=${model}, and deleting any variable of a role ARN's name" \
   "Here: npm ci --ignore-scripts and npm run build replace node_modules/ and dist/." ""
 ask "Go ahead?" || refuse "You chose not to go ahead."
 started="yes"
@@ -469,12 +472,15 @@ plan_and_apply() {
 }
 
 # declined <dir> "<message>": the owner did not agree to a plan, so the run stops. Once the SCP is attached, the owner
-# may instead skip infra/sandbox and go on, since the SCP refuses some of its changes here.
+# may instead skip infra/factory or infra/sandbox and go on, since the SCP refuses some of their changes here.
 declined() {
   printf '%s\n' "$2" >&2
-  if [ "$1" = infra/sandbox ] && [ -n "$attached" ] &&
-    ask "Skip infra/sandbox and go on to the alert, infra/org and the repository secrets and variables?"; then
-    say "Skipped infra/sandbox. The pipeline's deploy job, or break-glass, applies its changes."
+  if [ "$1" != infra/org ] && [ -n "$attached" ] &&
+    ask "Skip $1 and go on to the later steps?"; then
+    case "$1" in
+      infra/sandbox) say "Skipped infra/sandbox. The pipeline's deploy job, or break-glass, applies its changes." ;;
+      *) say "Skipped $1. Break-glass applies its changes (scripts/bootstrap/aws.sh, step 4)." ;;
+    esac
     return 0
   fi
   chosen="yes"
@@ -501,17 +507,31 @@ else
   sandbox EXPECTED_ACCOUNT_ID="$sandbox_id" bash scripts/bootstrap/aws.sh --yes </dev/null
 fi
 
-say "" "Step 3 of 7: sandbox account ${sandbox_id}: infra/sandbox."
+say "" "Step 3 of 7: sandbox account ${sandbox_id}: infra/factory, then infra/sandbox."
+# The factory stack first: the tenant stack reads its KMS key (docs/notes/factory-stk.md).
+init_backend sandbox infra/factory "$sandbox_bucket"
 init_backend sandbox infra/sandbox "$sandbox_bucket"
+# Until scripts/bootstrap/split-stacks.sh has moved them, infra/factory's state holds the export app's resources, and
+# its plan would delete them (SPEC-001-R242).
+if ! sandbox terraform -chdir=infra/factory state pull </dev/null >"$work/factory.tfstate" 2>"$work/init.log"; then
+  shown < "$work/init.log"
+  fail "Cannot read infra/factory's state."
+fi
+held="$(jq -r '.resources[]? | select(.mode == "managed") | "\(.type).\(.name)"' "$work/factory.tfstate")"
+if grep -qxF aws_lambda_function.export <<<"$held"; then
+  fail "infra/factory's state still holds the export app, so its plan would delete it. Nothing in step 3 was applied." \
+    "Run scripts/bootstrap/split-stacks.sh first (docs/notes/factory-stk.md), then run this again."
+fi
 if [ -n "$attached" ]; then
   say "The SCP is attached, so a change to the export Lambda, its table, its log group or the roles fails at apply." \
     "Make those through the pipeline, or as who-gets-the-keys-break-glass (scripts/bootstrap/aws.sh, step 4)." \
-    "If this plan changes them, answer no, then skip infra/sandbox to go on to the later steps."
+    "If a plan changes them, answer no, then skip that stack to go on to the later steps."
 fi
+plan_and_apply sandbox "$sandbox_id" infra/factory "$work/factory.tfplan"
 plan_and_apply sandbox "$sandbox_id" infra/sandbox "$work/sandbox.tfplan" -var "artifact_sha256=${artifact_sha256}"
 
 say "" "Step 4 of 7: break-glass alerts to ${email}."
-topic="$(sandbox terraform -chdir=infra/sandbox output -raw break_glass_topic_arn </dev/null)"
+topic="$(sandbox terraform -chdir=infra/factory output -raw break_glass_topic_arn </dev/null)"
 sandbox aws sns list-subscriptions-by-topic --region "$region" --topic-arn "$topic" \
   --query "Subscriptions[?Protocol=='email'].[Endpoint,SubscriptionArn]" --output text > "$work/subscriptions"
 tab="$(printf '\t')"
@@ -653,12 +673,12 @@ add_key() {
 }
 
 say "" "Step 5 of 7: break-glass user: its TOTP device and access key, and profiles ${bg_profile} and ${bg_user_profile}."
-bg_user="$(sandbox terraform -chdir=infra/sandbox output -raw break_glass_user_name </dev/null 2>/dev/null || true)"
-bg_role="$(sandbox terraform -chdir=infra/sandbox output -raw break_glass_role_arn </dev/null 2>/dev/null || true)"
+bg_user="$(sandbox terraform -chdir=infra/factory output -raw break_glass_user_name </dev/null 2>/dev/null || true)"
+bg_role="$(sandbox terraform -chdir=infra/factory output -raw break_glass_role_arn </dev/null 2>/dev/null || true)"
 grep -Eq '^who-gets-the-keys-[a-z-]+$' <<<"$bg_user" || bg_user=""
 grep -Eq "^arn:aws:iam::${sandbox_id}:role/who-gets-the-keys/who-gets-the-keys-[a-z-]+\$" <<<"$bg_role" || bg_role=""
 if [ -z "$bg_user" ] || [ -z "$bg_role" ]; then
-  bg_status="infra/sandbox has no break-glass user yet, because its plan was not applied."
+  bg_status="infra/factory has no break-glass user yet, because its plan was not applied."
   say "${bg_status} Skipped."
 else
   serial="arn:aws:iam::${sandbox_id}:mfa${mfa_path}${bg_user}"

@@ -37,7 +37,7 @@ You are drafting, not deciding. Write only under `docs/` and `proposals/`, as CL
 | `docs/deviations.md` | Especially D26, D27 and D29 |
 | `specs/SPEC-001-delivery-pipeline.md`, `traceability.md`, `practices.yaml` | The signed requirements and their tests |
 | `.claude/hooks/hook.mjs`, `.claude/settings.json` | What runs inside the agent's session |
-| `infra/org/`, `infra/sandbox/` | Accounts, roles and the service control policy |
+| `infra/org/`, `infra/factory/`, `infra/sandbox/` | The service control policy; the factory's roles, key and alarm; the tenant's workload |
 | `proposals/phase-1/` | How a staged spec change is laid out |
 
 ## Terms

@@ -92,7 +92,8 @@ const stubAws = [
   "",
 ].join("\n");
 
-// terraform: plan -out writes a marked file whose kind (create, delete or noop) comes from STUB_DIR/plan-<dir>;
+// terraform: plan -out writes a marked file whose kind (create, delete or noop) comes from STUB_DIR/plan-<dir>, create by
+// default and noop for infra/sandbox, the tenant stack, so the answers each test gives fit infra/factory and infra/org;
 // show reads that file; apply records whether its file is one a plan saved, then makes the next plan a no-op.
 const stubTerraform = [
   "#!/usr/bin/env bash",
@@ -102,11 +103,12 @@ const stubTerraform = [
   'name="${dir##*/}"',
   'last="${!#}"',
   'case "$1" in',
+  '  state) [ -z "${STUB_UNSPLIT:-}" ] || echo \'{"resources":[{"mode":"managed","type":"aws_lambda_function","name":"export"}]}\' ;;',
   '  version) printf \'{"terraform_version":"%s","platform":"linux_amd64"}\\n\' "${STUB_TF_VERSION:-1.16.6}" ;;',
   '  init) echo "Terraform has been successfully initialized!" ;;',
   "  plan)",
   '    out=""; for a in "$@"; do case "$a" in -out=*) out="${a#-out=}" ;; esac; done',
-  '    kind="$(cat "$STUB_DIR/plan-$name" 2>/dev/null || echo create)"',
+  '    kind="$(cat "$STUB_DIR/plan-$name" 2>/dev/null || { [ "$name" = sandbox ] && echo noop; } || echo create)"',
   '    printf "saved by plan %s %s\\n" "$name" "$kind" > "$out"',
   '    echo "planned $name" ;;',
   "  show)",
@@ -206,7 +208,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     }
     // The break-glass user starts set up, as after a first run: one device, one key, and this computer holds the key.
     writeFiles(repo.stub, { mfa: `${SERIAL}\n`, keys: "AKIASTUBOLDKEY\n", config: `${USER_PROFILE} aws_access_key_id AKIASTUBOLDKEY\n` });
-    writeFiles(repo.work, { "infra/sandbox/main.tf": "# stand-in\n", "infra/org/main.tf": "# stand-in\n" });
+    writeFiles(repo.work, { "infra/factory/main.tf": "# stand-in\n", "infra/sandbox/main.tf": "# stand-in\n", "infra/org/main.tf": "# stand-in\n" });
     commitAll(repo, "init");
     return repo;
   }
@@ -245,7 +247,8 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     expect(git(declined, "status", "--porcelain")).toBe("");
 
     const repo = makeRepo();
-    const r = run(repo, "1\ny\ny\n\ny\n");
+    writeFileSync(join(repo.stub, "plan-sandbox"), "create\n");
+    const r = run(repo, "1\ny\ny\ny\n\ny\n");
     expect(r.status).toBe(0);
     // The same inputs give the same calls up to the confirm, and the first call after it is the first write.
     expect(r.calls.slice(0, no.calls.length)).toEqual(no.calls);
@@ -258,14 +261,18 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
       `aws sbx | s3api create-bucket --bucket ${SANDBOX_BUCKET} --bucket-namespace account-regional --region us-east-1`,
       `aws sbx | s3api put-bucket-policy --bucket ${SANDBOX_BUCKET} `,
       "aws sbx | iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com",
+      `terraform sbx | -chdir=infra/factory init -input=false -reconfigure -lockfile=readonly -backend-config=bucket=${SANDBOX_BUCKET}`,
       `terraform sbx | -chdir=infra/sandbox init -input=false -reconfigure -lockfile=readonly -backend-config=bucket=${SANDBOX_BUCKET}`,
+      "terraform sbx | -chdir=infra/factory state pull",
+      "terraform sbx | -chdir=infra/factory plan -input=false -out=",
+      "terraform sbx | -chdir=infra/factory apply -input=false ",
       "terraform sbx | -chdir=infra/sandbox plan -input=false -out=",
       "terraform sbx | -chdir=infra/sandbox apply -input=false ",
-      "terraform sbx | -chdir=infra/sandbox output -raw break_glass_topic_arn",
+      "terraform sbx | -chdir=infra/factory output -raw break_glass_topic_arn",
       `aws sbx | sns list-subscriptions-by-topic --region us-east-1 --topic-arn ${TOPIC} `,
       `aws sbx | sns subscribe --region us-east-1 --topic-arn ${TOPIC} --protocol email --notification-endpoint owner@example.com `,
-      "terraform sbx | -chdir=infra/sandbox output -raw break_glass_user_name",
-      "terraform sbx | -chdir=infra/sandbox output -raw break_glass_role_arn",
+      "terraform sbx | -chdir=infra/factory output -raw break_glass_user_name",
+      "terraform sbx | -chdir=infra/factory output -raw break_glass_role_arn",
       `aws sbx | iam list-mfa-devices --user-name ${BG_USER} `,
       `aws sbx | iam list-access-keys --user-name ${BG_USER} `,
       `aws  | configure get aws_access_key_id --profile ${USER_PROFILE}`,
@@ -276,7 +283,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
       "terraform mgmt | -chdir=infra/org plan -input=false -out=",
       "terraform mgmt | -chdir=infra/org apply -input=false ",
       "gh sbx | auth status",
-      "terraform sbx | -chdir=infra/sandbox output -json",
+      "terraform sbx | -chdir=infra/factory output -json",
       "gh sbx | variable list --repo o/r --json name --jq .[].name",
       `gh sbx | secret set DEPLOY_ROLE_ARN --repo o/r --body arn:aws:iam::${SANDBOX}:role/who-gets-the-keys/who-gets-the-keys-deploy`,
       `gh sbx | secret set TRIAGE_ROLE_ARN --repo o/r --body arn:aws:iam::${SANDBOX}:role/who-gets-the-keys/who-gets-the-keys-triage-bedrock`,
@@ -294,19 +301,21 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     const at = steps.map((start) => [start, index(r.calls, start)] as const);
     expect(at.filter(([, i]) => i < no.calls.length)).toEqual([]);
     expect(at.map(([, i]) => i)).toEqual([...at.map(([, i]) => i)].sort((a, b) => a - b));
-    // The sandbox plan carries the hash of the artifact built here, and the SCP is planned for the sandbox account.
+    // The factory stack's plan takes no variable, the tenant stack's carries the hash of the artifact built here, and the
+    // SCP is planned for the sandbox account.
     const digest = Buffer.from("digest of dist/function.zip").toString("base64");
     const plans = r.calls.filter((call) => / -chdir=\S+ plan /.test(call));
-    expect(plans).toHaveLength(2);
-    expect(plans[0]).toMatch(/^terraform sbx \| -chdir=infra\/sandbox plan -input=false -out=\S+ -var /);
-    expect(plans[0]?.endsWith(` -var artifact_sha256=${digest}`)).toBe(true);
-    expect(plans[1]).toMatch(/^terraform mgmt \| -chdir=infra\/org plan -input=false -out=\S+ -var /);
-    expect(plans[1]?.endsWith(` -var sandbox_account_id=${SANDBOX}`)).toBe(true);
+    expect(plans).toHaveLength(3);
+    expect(plans[0]).toMatch(/^terraform sbx \| -chdir=infra\/factory plan -input=false -out=\S+$/);
+    expect(plans[1]).toMatch(/^terraform sbx \| -chdir=infra\/sandbox plan -input=false -out=\S+ -var /);
+    expect(plans[1]?.endsWith(` -var artifact_sha256=${digest}`)).toBe(true);
+    expect(plans[2]).toMatch(/^terraform mgmt \| -chdir=infra\/org plan -input=false -out=\S+ -var /);
+    expect(plans[2]?.endsWith(` -var sandbox_account_id=${SANDBOX}`)).toBe(true);
     // Each call runs as the account it changes: the SCP, the organization and infra/org as the management account.
     const wrongProfile = r.calls.filter((call) => {
       const profile = call.split(" ")[1];
       if (/-chdir=infra\/org|orgstate|organizations /.test(call)) return profile !== "mgmt";
-      if (/-chdir=infra\/sandbox|tfstate|sns |iam |bedrock |variable (set|list|delete)|secret set/.test(call)) return profile !== "sbx";
+      if (/-chdir=infra\/(factory|sandbox)|tfstate|sns |iam |bedrock |variable (set|list|delete)|secret set/.test(call)) return profile !== "sbx";
       return false;
     });
     expect(wrongProfile).toEqual([]);
@@ -329,7 +338,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     ]);
     // The summary: at most 10 lines with its markers, each step's result, and no account ID (SPEC-001-R225).
     expect(summary.trimEnd().split("\n")).toEqual([
-      "result: done", `commit: ${head.slice(0, 10)}`, "infra/sandbox: applied 2 change(s)",
+      "result: done", `commit: ${head.slice(0, 10)}`, "infra/factory: applied 2 change(s)", "infra/sandbox: applied 2 change(s)",
       "alert email: subscribed; waiting for you to confirm the email",
       `break-glass: usable; check it once with aws sts get-caller-identity --profile ${BG_PROFILE}`,
       "infra/org: applied 2 change(s)", "GitHub secrets and variables: set by github.sh --vars", "---",
@@ -344,7 +353,8 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     const repo = makeRepo();
     const r = run(repo, "1\ny\ny\n\ny\n");
     expect(r.status).toBe(0);
-    for (const dir of ["infra/sandbox", "infra/org"]) {
+    expect(r.stdout).toContain("No changes in infra/sandbox, so nothing to apply.");
+    for (const dir of ["infra/factory", "infra/org"]) {
       const mine = r.calls.filter((call) => call.includes(`-chdir=${dir} `));
       const plan = mine.find((call) => call.includes(" plan "))?.match(/ -out=(\S+)/)?.[1] ?? "";
       expect(plan.startsWith(`${repo.tmp}/aws-setup.`)).toBe(true);
@@ -353,10 +363,10 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
       expect(mine.filter((call) => call.includes(" apply"))).toHaveLength(1);
       expect(existsSync(plan)).toBe(false);
     }
-    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied sandbox create", "applied org create"]);
+    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied factory create", "applied org create"]);
     expect(r.calls.filter((call) => /\bdestroy\b| -auto-approve| -replace=| -target=| -migrate-state| -force-copy/.test(call))).toEqual([]);
     // The owner sees each readable plan on standard output before the question that applies it.
-    for (const [planned, prompt] of [["Saved plan for sandbox: create", `Apply this plan to account ${SANDBOX}? [y/N]`],
+    for (const [planned, prompt] of [["Saved plan for factory: create", `Apply this plan to account ${SANDBOX}? [y/N]`],
       ["Saved plan for org: create", `Apply this plan to account ${MANAGEMENT}? [y/N]`]] as const) {
       expect([planned, r.stdout.indexOf(planned)]).not.toEqual([planned, -1]);
       expect(r.stdout.indexOf(planned)).toBeLessThan(r.stdout.indexOf(prompt));
@@ -371,12 +381,14 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     // A deliberate no is a choice, not a problem to fix. Before the SCP is attached, nothing offers to skip the plan.
     expect(r.out).toContain("Stopped, as you chose. The steps that finished stay done.");
     expect(r.out).not.toContain("Fix the problem above");
-    expect(r.out).not.toContain("Skip infra/sandbox");
+    expect(r.out).not.toContain("Skip infra/");
     expect(existsSync(join(repo.stub, "applied"))).toBe(false);
+    expect(r.calls.filter((call) => call.includes("-chdir=infra/sandbox plan "))).toEqual([]);
     // The summary comes last, and names the choice, not a failed plan (SPEC-001-R225).
     const summary = r.stdout.slice(r.stdout.indexOf("--- aws-setup.sh summary")).trimEnd().split("\n");
     expect(summary[1]).toBe("result: stopped, as you chose");
-    expect(summary).toContain("infra/sandbox: not applied, by your choice");
+    expect(summary).toContain("infra/factory: not applied, by your choice");
+    expect(summary).toContain("infra/sandbox: not reached");
     expect(summary.at(-1)).toBe("---");
     expect(r.stdout.trimEnd().endsWith("\n---")).toBe(true);
     expect(r.calls.filter((call) => / apply |sns |mgmt \| s3api (create|put)|infra\/org|variable (set|delete)|secret set/.test(call))).toEqual([]);
@@ -395,27 +407,39 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     expect(empty.calls.filter((call) => / apply |sns |mgmt \| s3api (create|put)|infra\/org|variable (set|delete)|secret set/.test(call))).toEqual([]);
   }, TIMEOUT);
 
-  it("SPEC-001-R30 lets a rerun skip a declined infra/sandbox plan once the SCP is attached, and go on to the later steps", () => {
+  it("SPEC-001-R30 lets a rerun skip a declined plan in the sandbox account once the SCP is attached, and go on to the later steps", () => {
     const repo = makeRepo();
     expect(run(repo, "1\ny\ny\n\ny\n").status).toBe(0);
     writeFileSync(join(repo.stub, "scp"), "attached\n");
     // A plan with changes, as a Lambda built on another machine could give, which the SCP refuses at apply.
-    writeFileSync(join(repo.stub, "plan-sandbox"), "create\n");
+    writeFileSync(join(repo.stub, "plan-factory"), "create\n");
     const later = / sns subscribe |-chdir=infra\/org plan |variable set /;
     const stop = run(repo, "y\nn\nn\n", { TRIAGE_MODEL: PICKED });
     expect(stop.status).toBe(1);
-    expect(stop.stdout).toContain("If this plan changes them, answer no, then skip infra/sandbox to go on to the later steps.");
-    expect(stop.stdout).toContain("Skip infra/sandbox and go on to the alert, infra/org and the repository secrets and variables? [y/N]");
+    expect(stop.stdout).toContain("If a plan changes them, answer no, then skip that stack to go on to the later steps.");
+    expect(stop.stdout).toContain("Skip infra/factory and go on to the later steps? [y/N]");
     expect(stop.out).toContain("Stopped, as you chose.");
     expect(stop.calls.filter((call) => later.test(call))).toEqual([]);
 
     const skip = run(repo, "y\nn\ny\n\n", { TRIAGE_MODEL: PICKED });
     expect(skip.status).toBe(0);
-    expect(skip.stdout).toContain("Skipped infra/sandbox. The pipeline's deploy job, or break-glass, applies its changes.");
-    expect(skip.calls.filter((call) => call.includes("-chdir=infra/sandbox apply"))).toEqual([]);
+    expect(skip.stdout).toContain("Skipped infra/factory. Break-glass applies its changes (scripts/bootstrap/aws.sh, step 4).");
+    expect(skip.calls.filter((call) => call.includes("-chdir=infra/factory apply"))).toEqual([]);
+    expect(index(skip.calls, "terraform sbx | -chdir=infra/sandbox plan ")).toBeGreaterThan(-1);
     expect(index(skip.calls, "terraform mgmt | -chdir=infra/org plan ")).toBeGreaterThan(-1);
     expect(index(skip.calls, `gh sbx | variable set TRIAGE_MODEL --repo o/r --body ${PICKED}`)).toBeGreaterThan(-1);
-    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied sandbox create", "applied org create"]);
+    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied factory create", "applied org create"]);
+  }, TIMEOUT);
+
+  it("SPEC-001-R242 stops before it plans either stack while infra/factory's state still holds the export app", () => {
+    const repo = makeRepo();
+    const r = run(repo, "1\ny\n", { STUB_UNSPLIT: "1" });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("infra/factory's state still holds the export app, so its plan would delete it.");
+    expect(r.out).toContain("Run scripts/bootstrap/split-stacks.sh first (docs/notes/factory-stk.md), then run this again.");
+    expect(index(r.calls, "terraform sbx | -chdir=infra/factory state pull")).toBeGreaterThan(-1);
+    expect(r.calls.filter((call) => / -chdir=infra\/\w+ (plan|apply) /.test(call))).toEqual([]);
+    expect(existsSync(join(repo.stub, "applied"))).toBe(false);
   }, TIMEOUT);
 
   it("SPEC-001-R30 stops before any plan when npm run build writes no JavaScript, as the pipeline's build job does", () => {
@@ -431,7 +455,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
 
   it("SPEC-001-R30 says loudly when a plan deletes or replaces anything, and applies it only when the owner types delete", () => {
     const repo = makeRepo();
-    writeFileSync(join(repo.stub, "plan-sandbox"), "delete\n");
+    writeFileSync(join(repo.stub, "plan-factory"), "delete\n");
     const y = run(repo, "1\ny\ny\n");
     expect(y.status).toBe(1);
     expect(y.stdout).toContain(`WARNING: THIS PLAN DELETES OR REPLACES RESOURCES IN ACCOUNT ${SANDBOX}:\n  aws_dynamodb_table.export_jobs: delete then create\n`);
@@ -443,7 +467,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
 
     const typed = run(repo, "1\ny\ndelete\n\ny\n");
     expect(typed.status).toBe(0);
-    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied sandbox delete", "applied org create"]);
+    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied factory delete", "applied org create"]);
   }, TIMEOUT);
 
   it("SPEC-001-R30 skips on a rerun what exists: the buckets, the OIDC provider, no-change plans and the subscription", () => {
@@ -457,6 +481,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     expect(again.stdout).toContain(`  state bucket ${ORG_BUCKET} exists;`);
     expect(again.stdout).toContain("  GitHub OIDC provider exists with client ID sts.amazonaws.com; no change");
     expect(again.stdout).toContain("  The SCP is already attached (p-example1234), so profile sbx cannot write the export Lambda,");
+    expect(again.stdout).toContain("No changes in infra/factory, so nothing to apply.");
     expect(again.stdout).toContain("No changes in infra/sandbox, so nothing to apply.");
     expect(again.stdout).toContain("No changes in infra/org, so nothing to apply.");
     expect(again.stdout).not.toContain("Apply this plan");
@@ -534,13 +559,13 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     const summary = r.stdout.split("--- aws-setup.sh summary: paste this to the agent ---\n")[1] ?? "";
     expect(summary.trimEnd().split("\n")).toEqual([
       "result: refused, nothing changed: Profile missing has no working credentials: The config profile (missing) could not be found",
-      `commit: ${git(repo, "rev-parse", "HEAD").slice(0, 10)}`, "infra/sandbox: not reached", "alert email: not reached", "break-glass: not reached", "infra/org: not reached",
-      "GitHub secrets and variables: not reached", "---",
+      `commit: ${git(repo, "rev-parse", "HEAD").slice(0, 10)}`, "infra/factory: not reached", "infra/sandbox: not reached", "alert email: not reached",
+      "break-glass: not reached", "infra/org: not reached", "GitHub secrets and variables: not reached", "---",
     ]);
   }, TIMEOUT);
 
   // .gitignore ignores *.tfvars and *.tfvars.json, so git status cannot see them, yet Terraform loads some on its own.
-  it.each(["infra/sandbox/terraform.tfvars", "infra/org/extra.auto.tfvars.json"])(
+  it.each(["infra/factory/terraform.tfvars", "infra/sandbox/terraform.tfvars", "infra/org/extra.auto.tfvars.json"])(
     "SPEC-001-R30 refuses before any write when the ignored variable file %s is present", (path) => {
       const repo = makeRepo();
       writeFileSync(join(repo.work, path), "sandbox_account_id = \"333333333333\"\n");
@@ -722,16 +747,16 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     expect(r.stdout).toContain(`The SCP is attached, so only break-glass can give ${BG_USER} a TOTP device or an access key`);
     expect(r.stdout).toContain("Break-glass is not usable yet. The SCP is attached");
     expect(r.stdout).not.toContain("Check break-glass once.");
-    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied sandbox create", "applied org create"]);
+    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied factory create", "applied org create"]);
   }, TIMEOUT);
 
-  it("SPEC-001-R217 skips the enrollment when infra/sandbox has no break-glass user yet, and still applies infra/org", () => {
+  it("SPEC-001-R217 skips the enrollment when infra/factory has no break-glass user yet, and still applies infra/org", () => {
     const repo = makeRepo();
     unenrolled(repo);
     const r = run(repo, "y\ny\n\ny\n", { TRIAGE_MODEL: PICKED, STUB_NO_USER: "1" });
     expect(r.status).toBe(0);
     expect(r.calls.filter((call) => /iam (create-virtual|create-access|enable-mfa|delete-)|configure set/.test(call))).toEqual([]);
-    expect(r.stdout).toContain("infra/sandbox has no break-glass user yet, because its plan was not applied. Skipped.");
+    expect(r.stdout).toContain("infra/factory has no break-glass user yet, because its plan was not applied. Skipped.");
     expect(r.stdout).toContain("Break-glass is not usable yet.");
     expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toContain("applied org create");
   }, TIMEOUT);
@@ -750,7 +775,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     expect(r.stdout).toContain("AWS refused those codes:");
     expect(r.stdout).toContain("Break-glass is not usable yet. who-gets-the-keys-break-glass-user has no enabled TOTP device: three tries failed.");
     expect(existsSync(readFileSync(join(repo.stub, "seed-path"), "utf8").trim())).toBe(false);
-    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied sandbox create", "applied org create"]);
+    expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied factory create", "applied org create"]);
     // A rerun deletes the device that was never enabled before it makes a new one under the same name.
     const again = run(repo, "y\n\n\n111111\n222222\n", { TRIAGE_MODEL: PICKED });
     expect(again.status).toBe(0);
@@ -850,7 +875,7 @@ describe("SPEC-001-R86 github.sh --vars sets the four role ARNs as secrets, then
   it.each(Object.keys(ALL))("SPEC-001-R86 sets and deletes nothing when the output %s is missing", { timeout: TIMEOUT }, (missing) => {
     const r = vars(Object.fromEntries(Object.entries(ALL).filter(([k]) => k !== missing)), "DEPLOY_ROLE_ARN\n");
     expect(r.status).toBe(1);
-    expect(r.out).toContain("Apply infra/sandbox first. Nothing set.");
+    expect(r.out).toContain("Apply infra/factory first. Nothing set.");
     expect(r.writes).toEqual([]);
   });
 });

@@ -184,7 +184,7 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
   });
 
   it("SPEC-001-R86 defines the invoke-only producer role for one inference profile, and the SCP and github.sh know it", () => {
-    const iam = read("infra/sandbox/iam.tf");
+    const iam = read("infra/factory/iam.tf");
     expect(iam).toMatch(/producer\s+= "\$\{var\.github_repository\}\/\.github\/workflows\/producer\.yml@refs\/heads\/main"/);
     expect(iam).toMatch(/producer\s+= \{ sub = "\$\{var\.github_subject_prefix\}:environment:producer", workflow = local\.workflow_ref\.producer \}/);
     const role = /resource "aws_iam_role" "producer" \{([^}]*)\}/.exec(iam)?.[1] ?? "";
@@ -201,9 +201,9 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
     expect(policy).toContain('Condition = { StringEquals = { "bedrock:InferenceProfileArn" = local.producer_profile_arn } }');
     expect(policy).not.toMatch(/Effect\s+= "Allow"[^}]*Action\s+= "\*"/);
     expect(iam).toContain('producer_profile_arn = "arn:aws:bedrock:${var.region}:${local.account_id}:inference-profile/${var.producer_inference_profile}"');
-    const profile = /variable "producer_inference_profile" \{[^]*?default\s+= "([^"]+)"/.exec(read("infra/sandbox/variables.tf"))?.[1] ?? "";
+    const profile = /variable "producer_inference_profile" \{[^]*?default\s+= "([^"]+)"/.exec(read("infra/factory/variables.tf"))?.[1] ?? "";
     expect(profile).toMatch(/^us\.anthropic\.[a-z0-9.:-]+$/);
-    const outputs = read("infra/sandbox/main.tf");
+    const outputs = read("infra/factory/main.tf");
     expect(outputs).toMatch(/output "producer_role_arn" \{[^}]*value\s+= aws_iam_role\.producer\.arn/);
     expect(outputs).toMatch(/output "producer_inference_profile" \{[^}]*value\s+= var\.producer_inference_profile/);
     const scp = read("infra/org/main.tf");

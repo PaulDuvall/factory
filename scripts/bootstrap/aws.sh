@@ -82,7 +82,7 @@ provider_arn="arn:aws:iam::${expected}:oidc-provider/token.actions.githubusercon
 echo
 if clients=$(aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$provider_arn" \
     --query ClientIDList --output text 2>/dev/null); then
-  echo "GitHub OIDC provider exists; infra/sandbox reads it and does not manage it."
+  echo "GitHub OIDC provider exists; infra/factory reads it and does not manage it."
   case " ${clients} " in
     *[[:space:]]sts.amazonaws.com[[:space:]]*) echo "It lists client ID sts.amazonaws.com, which the role trust policies require." ;;
     *)
@@ -97,7 +97,7 @@ if clients=$(aws iam get-open-id-connect-provider --open-id-connect-provider-arn
       ;;
   esac
 else
-  echo "Account ${expected} has no GitHub OIDC provider. infra/sandbox reads it, so it must exist before the first apply."
+  echo "Account ${expected} has no GitHub OIDC provider. infra/factory reads it, so it must exist before the first apply."
   if confirm "Create it, with client ID sts.amazonaws.com?"; then
     aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com >/dev/null
     echo "GitHub OIDC provider created."
@@ -120,12 +120,15 @@ fi
 echo
 echo "Run these yourself, in order, or run scripts/bootstrap/aws-setup.sh, which does all of them."
 echo
-echo "1. First sandbox apply, with credentials for account ${expected}. This creates the deploy and break-glass roles the SCP exempts,"
-echo "   and the break-glass user, the only principal that may assume break-glass:"
+echo "1. First sandbox apply, with credentials for account ${expected}. infra/factory creates the deploy and break-glass roles"
+echo "   the SCP exempts, and the break-glass user, the only principal that may assume break-glass. infra/sandbox comes"
+echo "   second, because it reads infra/factory's KMS key:"
 echo "npm ci --ignore-scripts"
 echo "npm run build"
 echo "mkdir -p dist/function && cp dist/src/*.js dist/function/ && echo '{\"type\":\"module\"}' > dist/function/package.json"
 echo "(cd dist/function && TZ=UTC touch -t 198001010000 ./* && zip -X -q ../function.zip ./*)"
+echo "terraform -chdir=infra/factory init -backend-config=bucket=${bucket}"
+echo "terraform -chdir=infra/factory apply"
 echo "terraform -chdir=infra/sandbox init -backend-config=bucket=${bucket}"
 echo "terraform -chdir=infra/sandbox apply -var artifact_sha256=\$(openssl dgst -sha256 -binary dist/function.zip | base64)"
 echo
@@ -141,10 +144,11 @@ echo "3. Repository variables from the outputs:"
 echo "TRIAGE_MODEL=<bedrock model or inference profile ID> scripts/bootstrap/github.sh --vars"
 echo
 echo "4. After the SCP, the pipeline applies only the export Lambda, its table, its log group and its role's policies."
-echo "   Changes to the other roles, the Lambda role boundary, the KMS key or the break-glass alarm"
-echo "   fail in the deploy job. Apply them yourself as who-gets-the-keys-break-glass, which emails the break-glass alert."
+echo "   Changes to infra/factory, the other roles, the KMS key and the break-glass alarm, and to the Lambda role boundary"
+echo "   in infra/sandbox fail in the deploy job. Apply them yourself as who-gets-the-keys-break-glass, which emails the"
+echo "   break-glass alert. For infra/sandbox, use the same commands with -chdir=infra/sandbox and the -var of step 1."
 echo "   Terraform cannot ask for an MFA code, so the AWS CLI asks for one, from your YubiKey, and hands Terraform the"
 echo "   role's credentials in a subshell. The profile is the one aws-setup.sh writes:"
 echo "aws sts get-caller-identity --profile who-gets-the-keys-break-glass"
-echo "(eval \"\$(aws configure export-credentials --profile who-gets-the-keys-break-glass --format env)\" && terraform -chdir=infra/sandbox plan -out=plan.out -var artifact_sha256=\$(openssl dgst -sha256 -binary dist/function.zip | base64))"
-echo "(eval \"\$(aws configure export-credentials --profile who-gets-the-keys-break-glass --format env)\" && terraform -chdir=infra/sandbox apply plan.out)"
+echo "(eval \"\$(aws configure export-credentials --profile who-gets-the-keys-break-glass --format env)\" && terraform -chdir=infra/factory plan -out=plan.out)"
+echo "(eval \"\$(aws configure export-credentials --profile who-gets-the-keys-break-glass --format env)\" && terraform -chdir=infra/factory apply plan.out)"

@@ -463,7 +463,7 @@ describe("SPEC-001 checks", () => {
     expect(destructiveChanges({})).toEqual([]);
   });
 
-  it("SPEC-001-R8 checks both Terraform roots with committed provider locks", () => {
-    for (const dir of ["infra/sandbox", "infra/org"]) expect(existsSync(join(dir, ".terraform.lock.hcl"))).toBe(true);
+  it("SPEC-001-R8 checks each Terraform root with a committed provider lock", () => {
+    for (const dir of ["infra/factory", "infra/sandbox", "infra/org"]) expect(existsSync(join(dir, ".terraform.lock.hcl"))).toBe(true);
   });
 });

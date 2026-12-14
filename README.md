@@ -99,7 +99,7 @@ A check is automated. A gate is a human approval: an approver-signed commit, or 
 | 4 | install | [`npm ci --ignore-scripts`](https://docs.npmjs.com/cli/commands/npm-ci) | The lockfile does not install |
 | 5 | lint | [ESLint](https://eslint.org/), [typescript-eslint](https://typescript-eslint.io/), [`@vitest/eslint-plugin`](https://github.com/vitest-dev/eslint-plugin-vitest) | Any error, including a test with no assertion |
 | 6 | typecheck | [`tsc --noEmit`](https://www.typescriptlang.org/docs/handbook/compiler-options.html) | Any type error under strict settings |
-| 7 | iac | [`terraform fmt`](https://developer.hashicorp.com/terraform/cli/commands/fmt), [`validate`](https://developer.hashicorp.com/terraform/cli/commands/validate), [tflint](https://github.com/terraform-linters/tflint) | `infra/sandbox` or `infra/org` fails a check |
+| 7 | iac | [`terraform fmt`](https://developer.hashicorp.com/terraform/cli/commands/fmt), [`validate`](https://developer.hashicorp.com/terraform/cli/commands/validate), [tflint](https://github.com/terraform-linters/tflint) | `infra/factory`, `infra/sandbox` or `infra/org` fails a check |
 | 8 | sast | [Semgrep `p/default`](https://semgrep.dev/p/default) | Any finding |
 | 9 | sca | [OSV-Scanner](https://github.com/google/osv-scanner) | A known vulnerability in any npm or Python lockfile, unless `specs/sca-exceptions.toml` lists it and its `ignoreUntil` has not passed |
 | 10 | trace | git + script | No `Spec:` trailer, a requirement with no test, or an export with no `@requirement` |
@@ -219,7 +219,7 @@ The deck's speaker notes name example tools for each practice. Where this repo u
 | `scenarios/` | Scenario definitions, patches, fixtures and harness |
 | `tasks/` | Approver-signed task files: what one delivery may change, and why |
 | `.github/workflows/` | `pipeline.yml`, `issue-triage.yml`, `scenarios.yml`, `video.yml` |
-| `infra/sandbox/`, `infra/org/` | Terraform for the workload and roles; the SCP |
+| `infra/factory/`, `infra/sandbox/`, `infra/org/` | Terraform for the factory's roles, KMS key and break-glass alarm; the tenant's workload; the SCP |
 | `video/` | Walkthrough page template, orchestrator, recorder and narration pins |
 | `factory-video/` | The software-factory scene for the talk: guided video, loop, poster and the claims ledger. The videos are built by the `factory-video` workflow, not committed |
 | `.claude/` | Settings (deny rules, env, hooks), hook script, subagents, the video skill |
@@ -273,7 +273,7 @@ aws sts get-caller-identity --profile who-gets-the-keys-break-glass --region us-
 
 The trust allows the assumption only through `us-east-1`, and an `AWS_REGION` in your shell overrides the profile's region, so the command names it.
 
-To apply `infra/sandbox` as break-glass, use the commands `scripts/bootstrap/aws.sh` prints in its step 4: Terraform cannot ask for an MFA code, so the AWS CLI asks and hands Terraform the role's credentials. Rotate the access key every 90 days as break-glass, without lifting the SCP. A lost YubiKey needs the SCP lifted and step 5 run again. Decision 0007 lists the commands for both.
+To apply `infra/factory`, or the export Lambda's permissions boundary in `infra/sandbox`, as break-glass, use the commands `scripts/bootstrap/aws.sh` prints in its step 4: Terraform cannot ask for an MFA code, so the AWS CLI asks and hands Terraform the role's credentials. Rotate the access key every 90 days as break-glass, without lifting the SCP. A lost YubiKey needs the SCP lifted and step 5 run again. Decision 0007 lists the commands for both.
 
 ## Cloud session environment
 

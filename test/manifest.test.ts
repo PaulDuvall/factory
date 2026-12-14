@@ -86,7 +86,7 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
     expect(ORDER[0]).toBe("manifest");
     expect([TENANT.specs, TENANT.edit_scope, TENANT.protected_paths, TENANT.approvers, TENANT.allowlist, TENANT.sca_exceptions, TENANT.iac]).toEqual([
       { dir: "specs/", id: "SPEC-\\d{3}-R\\d+" }, ["src/", "test/", "docs/", "traceability.md"], "specs/protected-paths.txt", "approvers.txt",
-      "allowed-deps.txt", "specs/sca-exceptions.toml", ["infra/sandbox", "infra/org"],
+      "allowed-deps.txt", "specs/sca-exceptions.toml", ["infra/factory", "infra/sandbox", "infra/org"],
     ]);
     expect(TENANT.trace).toEqual({ adapter: "trailers-and-tags", trailer_paths: ["src/", "test/"], tagged_exports: ["src/"] });
     expect(TENANT.thresholds.mutation_break).toBe(JSON.parse(read("stryker.config.json")).thresholds.break);

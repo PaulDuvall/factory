@@ -153,7 +153,7 @@ jobs:
 
   # Publishes the site the assemble job laid out. It checks out nothing and runs no repository code: its one step is
   # actions/deploy-pages, which needs exactly these two permissions. No AWS role trusts this workflow's OIDC token
-  # (infra/sandbox/iam.tf requires an exact job_workflow_ref of another workflow).
+  # (infra/factory/iam.tf requires an exact job_workflow_ref of another workflow).
   deploy:
     name: publish the site to GitHub Pages
     needs: assemble

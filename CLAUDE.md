@@ -34,7 +34,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 | `.github/workflows/` | `pipeline.yml`, `issue-triage.yml`, `scenarios.yml`, `video.yml`, and `producer.yml`, the owner-dispatched runner producer (helpers in `scripts/ci/producer.ts`) |
 | `.github/egress/allowlist.json` | Egress allowlist shared by triage and the B9 replay |
 | `.github/egress/producer-allowlist.json` | The runner producer's sandbox allowlist: no host |
-| `infra/sandbox/`, `infra/org/` | Terraform: workload and roles; SCP |
+| `infra/factory/`, `infra/sandbox/`, `infra/org/` | Terraform: the factory's roles, KMS key and break-glass alarm; the tenant's workload; SCP |
 | `video/` | Walkthrough kit: page template, orchestrator, recorder, narration pins |
 | `docs/` | Verification log, deviations, slide reconciliation, ADRs, generated practices table, and `factory-log.md`, the evidence for each approval |
 | `traceability.md` | Requirement → test file → check → scenario |
