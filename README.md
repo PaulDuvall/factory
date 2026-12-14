@@ -1,4 +1,4 @@
-# who-gets-the-keys
+# factory
 
 [![watch: the factory video, 2 min](https://img.shields.io/badge/watch-the%20factory%20video%2C%202%20min-blue)](https://paulduvall.github.io/who-gets-the-keys/)
 [![pipeline](https://img.shields.io/github/actions/workflow/status/PaulDuvall/factory/pipeline.yml?branch=main&label=pipeline)](https://github.com/PaulDuvall/factory/actions/workflows/pipeline.yml?query=branch%3Amain)
@@ -281,7 +281,7 @@ Claude Code cloud sessions for this repository run in a claude.ai cloud environm
 
 | Setting | Value |
 |---|---|
-| Name | who-gets-the-keys (personal) |
+| Name | WGTK Environment (personal) |
 | Repositories | None preselected |
 | Network access | Full. The script fetches from nodejs.org, github.com release downloads, releases.hashicorp.com, PyPI and the npm registry; a limited network has not been tried |
 | Network secrets | None |
