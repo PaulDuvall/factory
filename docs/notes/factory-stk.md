@@ -81,6 +81,17 @@ The who-gets-the-keys repository's pipeline holds the deploy role's trust. It pl
 2. Run `SANDBOX_PROFILE=<profile> scripts/bootstrap/split-stacks.sh` and paste its summary.
 3. If a plan shows an update, the agent says whether to apply it with `aws-setup.sh`.
 
+## Owner's run
+
+On 2026-12-14 the owner landed the batch as `8259652` (candidate run 49368576179, main run 49369231010, deploy skipped), then ran `split-stacks.sh` at that commit. The first run refused, changing nothing, because the SSO session had expired. After a sign-in, the second run moved the seven to `infra/sandbox`'s state and planned both stacks:
+
+| Stack | Plan |
+|---|---|
+| `infra/factory` | No changes |
+| `infra/sandbox` | No changes |
+
+So nothing is destroyed or replaced, and the Lambda's `filename` update that "Expected plans" allowed for did not appear. Both saved states stay on the owner's Mac, readable only by the owner. `split-stacks.sh` tells the owner only to "sign in", where `aws-setup.sh` names the profile to sign in to (SPEC-001-R224). Its one job is done and a rerun only plans, so that is left as it is.
+
 ## Review
 
 An independent validator read the batch against SPEC-001-R242, R86, R217, R225 and R221 on 2026-12-14. It found no blocking defect, and it compared the rendered policy JSON by reading, not by a plan.
