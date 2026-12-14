@@ -25,7 +25,7 @@ The README's opening paragraph, line 14, still calls this repository the talk's 
 
 ## Mentions that stay
 
-Reader-facing files only. Dated records stay unchanged: `docs/notes/`, `docs/decisions/`, `docs/verification.md` and `docs/factory-log.md`.
+Reader-facing files only, as of `214d202`. Batch `proposals/factory-doc/` changes the Pages, run and command rows when it lands ("The Pages batch"). Dated records stay unchanged: `docs/notes/`, `docs/decisions/`, `docs/verification.md` and `docs/factory-log.md`.
 
 | File | Lines | Why it stays |
 |---|---|---|
@@ -48,5 +48,37 @@ Reader-facing files only. Dated records stay unchanged: `docs/notes/`, `docs/dec
 
 ## Found outside this item
 
-- **The video link plays the other repository's build.** This repository publishes its own Pages site. Its three newest `github-pages` deployments are from 2026-12-14, the latest from `2e5d1c1`. The README links `/who-gets-the-keys/` because SPEC-001-R235 says it must. Pointing it at `/factory/` takes a signed change to R235 and R236, `test/factory-pages.test.ts`, `test/site-pages.test.ts`, the three workflows that name the address, and the 17 Pages, run and command lines above. The backlog item gave the address to `factory-mov`, but that item was written before this repository published its own site.
+- **The video link plays the other repository's build.** This repository publishes its own Pages site. Its three newest `github-pages` deployments are from 2026-12-14, the latest from `2e5d1c1`. The README links `/who-gets-the-keys/` because SPEC-001-R235 says it must. Pointing it at `/factory/` takes a signed change to R235 and R236, `test/factory-pages.test.ts`, `test/site-pages.test.ts`, the three workflows that name the address, and the 17 Pages, run and command lines above. The backlog item gave the address to `factory-mov`, but that item was written before this repository published its own site. The owner moved it into this item on 2026-12-14.
 - **The cloud environment's setup script is not the README's line.** The environment holds a loop that runs `cloud-session-setup.sh` from `factory/` or from `who-gets-the-keys/`, whichever is present. The README gives the one line from the script's header, as SPEC-001-R211 requires, and that line runs it only from `factory/`. Both work for a factory session.
+
+## The Pages batch
+
+The owner asked on 2026-12-14 to stage it now. `proposals/factory-doc/` points every live mention of the site, and of the video's runs and commands, at this repository:
+
+| File | Change |
+|---|---|
+| `specs/SPEC-001-delivery-pipeline.md` | R235: the README links `https://paulduvall.github.io/factory/`. R236: the deploy job publishes there. Each row says what it named until the amendment |
+| `.github/workflows/factory-video.yml`, `pages.yml`, `practices-carousel.yml` | The comment that names the site |
+| `README.md` | 14 site links, the factory-video runs link, and `gh run download --repo PaulDuvall/factory` |
+| `factory-video/README.md` | 4 site links, the runs link, and the download and rebuild commands |
+| `practices-carousel/README.md` | The poster's site link |
+| `test/factory-pages.test.ts`, `test/site-pages.test.ts` | The address they expect in the README |
+
+The README and test copies move in the same signed commit as the spec, so the test check passes on every commit. Nothing deployable changes (SPEC-001-R232).
+
+What still names who-gets-the-keys after it lands, and why: the receipt predicate type and the checks' local fallback repository (backlog `factory-vrf`); the deploy job's repository condition (`factory-vrf`, which rewrites the deploy's admission); the tenant's AWS names (`factory-stk`); backlog IDs; the talk's name; and dated records. The redirect page in who-gets-the-keys stays with `factory-mov`.
+
+The only other staged copy of SPEC-001 is `proposals/video-alignment/`. It already lacks SPEC-001-R239 to R241, and its `requires:` lines name test files that do not exist, so it cannot land as staged. This batch does not change that.
+
+### Preflight, 2026-12-14
+
+In a scratch worktree of `main` at `214d202` with the batch's files at their paths, on the Mac stand-in: Homebrew-style `node@24` under `/opt/homebrew/opt/`, a `seq` that prints `1` and `0` for `seq 0` first on PATH, and a short symlinked `TMPDIR`.
+
+| Step | Result |
+|---|---|
+| `tsc --noEmit` | pass |
+| ESLint on the two changed tests | pass |
+| manifest, secrets, workflows, trace, slides and sast checks | pass. Trace passes with the `Spec:` trailers that land.sh writes |
+| Vitest | 29 files, 468 tests pass |
+| `npm run progress` | no change |
+| Scenario patches that touch a moved file | none |
