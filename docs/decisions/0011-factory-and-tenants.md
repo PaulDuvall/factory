@@ -52,6 +52,10 @@ Each amendment takes effect when the backlog item that builds it lands. Until th
 | 0005, signatures and triggers | Triggers that start runs | Point 15: a tenant's caller workflow is a protected path, and removing or replacing it fails closed | factory-vrf (E) |
 | 0010, approval policy | Section 2, "This repository": one list of what needs a signature | Points 8 and 9: the factory's floors plus each tenant's manifest set what needs a signature in that tenant | factory-mfs (C) |
 
+## Amendment of 2026-12-14: public tenants only
+
+Every tenant is public for now. On GitHub Pro, the owner's plan, artifact attestations work only in public repositories: a private repository signs with GitHub's own Sigstore instance, which needs GitHub Enterprise Cloud. So a private tenant would get no receipt, and nothing it builds would deploy (point 7). The owner accepted that tradeoff on 2026-12-14. Point 10's rule for private tenants' results stays for when one is supported. That needs a receipt signer outside GitHub's private instance, such as an in-toto statement signed with an AWS KMS key whose signing role trusts only the factory workflow's `job_workflow_ref` (`docs/notes/factory-vrf.md`, section 6).
+
 ## State on 2026-12-13
 
 The owner turned the factory's controls off until it has a clean baseline: GitHub Actions is off, the `protect main` ruleset is not applied, and the owner and the agent push to `main` directly (`docs/notes/sca-2026-12-13.md`). Turning them back on is not a backlog item of this decision. It needs the signatures check to start at the baseline commit, because `b12514b` changes `specs/` with a key that is not an approver's.
