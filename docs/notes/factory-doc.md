@@ -82,3 +82,14 @@ In a scratch worktree of `main` at `214d202` with the batch's files at their pat
 | Vitest | 29 files, 468 tests pass |
 | `npm run progress` | no change |
 | Scenario patches that touch a moved file | none |
+
+### Independent review, 2026-12-14
+
+A validator subagent read the diff, the changed tree, SPEC-001-R235 and R236 and the backlog items, without the author's conclusions. It found nothing high or medium, and confirmed that no live mention of the old site or of the old repository's runs remains.
+
+| Severity | Finding | Outcome |
+|---|---|---|
+| low | R235's "it named" could be read as the README's old text | Fixed: "this row named", as R236 says |
+| low | The date 2026-12-14 in the signed rows may not be the day the commit lands | Not fixed. It is the date of the owner's decision, as the spec's other amendments are dated |
+| note | The diff showed no LAND.txt | `proposals/factory-doc/LAND.txt` stages it; the reviewer saw only the diff |
+| note | The backlog still gave the Pages address to factory-mov | Already recorded in both items on 2026-12-14 |
