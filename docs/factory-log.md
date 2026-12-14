@@ -21,6 +21,9 @@ The count starts on 2026-11-16, the day decision 0010 started this log. Rows dat
 | 2026-11-17 | `348e91c` | Approver signature, on a commit made by hand | The SCA exception for GHSA-fc5q-39xc-vjpf, on top of `24f44d0` | Approved | Nothing recorded. No cue to touch the key was printed: backlog `who-gets-the-keys-j5j` |
 | 2026-11-20 | `e27db6d` | Approver signature, on a commit made by hand | The SCA exception for GHSA-qx49-fqc8-xw99, and removal of the withdrawn GHSA-fc5q-39xc-vjpf's exception | Approved | Nothing recorded. The command printed the touch cue before git signed, as `docs/notes/sca-fc5q.md` asked; the owner asked the same day to stop running the rest on the laptop: backlog `who-gets-the-keys-r8s` |
 
+| 2026-12-13 | `b12514b`, `421f418`, `1f833bc` | None: Actions was off and no ruleset protected `main` | The sca fixes and exceptions, semgrep 1.189.0 in `scripts/ci/`, and the factory identity. No approver key signed them | Pushed to `main` by hand | Not an approval. Batch `signatures-baseline` exempts exactly these three; the signatures check judges every later commit |
+| 2026-12-14 | `d894cd9` | Approver signature | Batch `signatures-baseline`: SPEC-001-R12, `scripts/checks.ts`, `test/checks.test.ts` | Approved, with no change asked | Nothing. `land.sh`'s preflight on the owner's Mac caught a test that failed only on macOS before signing; fixed in `d517d52` |
+
 ## Rejections after the checks passed
 
 None recorded.

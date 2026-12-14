@@ -2,17 +2,17 @@
 
 The owner was away. Goal: a clean baseline. Owner overrides for this run: Actions is off and no ruleset protects `main`, so agent commits go straight to `main`; nothing is asked; no new features.
 
-Status: done; the hand-off below is the owner queue.
+Status: done on 2026-12-14. Every goal is met; the owner queue below has run.
 
 ## Goal and state
 
 | # | Done when | State |
 |---|---|---|
-| 1 | `node scripts/checks.ts` passes all fifteen checks, and task and scope pass | Staged. On `main` only signatures fails, at `b12514b`. Passes once batch `signatures-baseline` lands |
-| 2 | `npm run scenarios` gives every scenario its expected line | Staged. B17, B18, B81 fail on `main` from the same cause. Verify after landing |
+| 1 | `node scripts/checks.ts` passes all fifteen checks, and task and scope pass | Done: all pass locally on `d894cd9` |
+| 2 | `npm run scenarios` gives every scenario its expected line | Done: `main`'s `scenarios` run 49184930559 passed its `local scenarios` and B9 replay jobs |
 | 3 | OSV reports nothing outside `specs/sca-exceptions.toml`; each exception has the five reason lines | Done: sca passes on `main` |
-| 4 | Signatures check starts at the baseline; R12 amended; row, code, test as one batch | Staged: `proposals/signatures-baseline/` |
-| 5 | Owner steps turn Actions and the ruleset back on, in order, ending with a green pipeline run on `main` | Owner queue below |
+| 4 | Signatures check starts at the baseline; R12 amended; row, code, test as one batch | Done: `d894cd9`, signed |
+| 5 | Owner steps turn Actions and the ruleset back on, in order, ending with a green pipeline run on `main` | Done: Actions on; `main` run 49184930512 green; ruleset `protect main` created |
 
 ## Log
 
@@ -32,6 +32,9 @@ Status: done; the hand-off below is the owner queue.
 | 2026-12-14 | Owner step 4, first try | Stopped at the doctor; a direct doctor run then said ready. Most likely the YubiKey was not plugged in yet |
 | 2026-12-14 | Owner step 4, second try | Preflight failed two new tests on macOS: `/var` is a symlink, so the check's copy ran nothing. Fixed in the staged test; see `docs/notes/signatures-baseline.md` |
 | 2026-12-14 | Stand-in gap | The macOS stand-in now also needs a symlinked `TMPDIR`. With it, `test/doctor.test.ts` fails one test on unchanged `main` too; it passed on the owner's Mac, so it is the stand-in, not a defect |
+| 2026-12-14 | Owner step 4, third try (`d894cd9`) | Landed. Candidate run 49184587439 and `main` run 49184930512 passed; deploy skipped |
+| 2026-12-14 | Owner step 5 | Ruleset `protect main` created: deletion, non-fast-forward, linear history, required status checks |
+| 2026-12-14 | Verify on `d894cd9` | All fifteen checks, task and scope pass locally. `main`'s `scenarios` run passed. From here, agent commits reach `main` only through `candidate/` branches |
 
 ## Not done, and why
 

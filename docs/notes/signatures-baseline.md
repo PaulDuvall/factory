@@ -63,6 +63,6 @@ The mutation check mutates only `src/`, so this batch cannot move the mutation s
 
 The tests' first failing expectation caught it, so a copy that runs nothing cannot pass them.
 
-## Owner step
+## How it landed, 2026-12-14
 
-Land it with `scripts/bootstrap/land.sh proposals/signatures-baseline` once Actions is on. `docs/notes/autonomous-run-2026-12-13.md` gives the full order.
+The owner landed it with `land.sh` as `d894cd9`, signed with the approver key, after turning Actions back on. Candidate run 49184587439 and `main` run 49184930512 passed; the deploy job was skipped, as its condition names who-gets-the-keys. On `d894cd9` all fifteen checks, and the task and scope checks, pass locally, and `main`'s `scenarios` run passed. `land.sh` moved the batch's files out of `proposals/` in the same commit.
