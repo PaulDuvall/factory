@@ -4,6 +4,8 @@ Backlog `factory-mfs`, item C of decision 0011, points 8, 9, 11 and 12. This is 
 
 Read on 2026-12-14 at `main` = `d385d48`.
 
+The owner approved this checkpoint on 2026-12-14, with the answers and changes in section 7. Sections 1 to 6 stay as approved; where section 7 differs, section 7 holds.
+
 ## 1. Every check, classed
 
 Universal checks run with the factory's own tools and configs (point 11). Tenant checks run the manifest's commands (point 12). Factory-own checks run only in this repository and are not part of the tenant contract.
@@ -190,3 +192,78 @@ The other checks then read the parsed manifest, and print the same failure lines
 | Tests | Each failure line in section 5; scope, trace and task against the second manifest above |
 
 Done when, from the backlog: `npm run scenarios` gives every scenario the same check and line before and after.
+
+## 7. Approved, built and reviewed (2026-12-14)
+
+### Owner answers
+
+| Question | Answer |
+|---|---|
+| Approve the inventory and schemas | As drafted |
+| The protected-path list | Keep `specs/protected-paths.txt`; the manifest names it |
+| The mutation floor | 95, today's value |
+| The allowlist check | Universal, reading the tenant's list |
+| The file format, asked after the schemas | JSON, checked first |
+
+### Where the build differs from sections 3 to 6
+
+| Section 3 to 6 said | Built | Why |
+|---|---|---|
+| `tenant.yaml` and `floors.yaml`, read with the `yaml` devDependency | `tenant.json` and `floors.json`, read with Node.js's JSON parser | CI has no `node_modules` before the install check, and the allowlist check runs before it. The producer's install and publish jobs never install. The owner chose JSON |
+| Floors `protected_paths` of `tenant.yaml`, `approvers.txt`, `tasks/` and `.github/`, plus `protect_specs_dir` | `tenant.json`, `tasks/` and `.github/` | The signatures check always guards the specs directory and the approvers file, whatever the list says. Today's list does not hold `approvers.txt`, so requiring it would fail this repository for no gain |
+| A `check:manifest` npm script | None; `node scripts/checks.ts manifest` | The agent may not edit `package.json`. A signed change can add the script |
+| The mutation floor binds the threshold | It binds the manifest's `thresholds.mutation_break` only | The mutation check still reads Stryker's own `thresholds.break` until factory-trc passes thresholds on the command line |
+| The signatures check reads the manifest | It reads the manifest as of each commit's parent, and always guards `tenant.json` and the protected-path file | The review's critical finding, below |
+| `edit_scope` stays clear of the specs directory, `tasks/`, the approvers file and protected paths | Also of `tenant.json`, `floors.json`, the protected-path, allowlist and SCA exception files and their evidence file, compared without a trailing `/` | The review's medium findings, below |
+
+Stays as it is until a later item:
+
+| Value | Where | Until |
+|---|---|---|
+| The receipt's requirement ID pattern and predicate type, `dist/function.zip`, the irreversible check's `approvers.txt`, the build and deploy jobs | `scripts/checks.ts`, `pipeline.yml` | factory-vrf |
+| The producer prompt's "every export from src/" line and its `npm run check:*` rules | `scripts/ci/producer.ts` | factory-exe |
+| Stryker's `thresholds.break` as the mutation check's threshold, read by the ratchet | `stryker.config.json` | factory-trc |
+
+`tasks/<ID>.task.md`, the slide snapshot and `REQUIRED_SIGNATURE_FLAGS` in `scripts/checks.ts` are the factory's own, not tenant facts.
+
+### Failure lines
+
+| Case | Line |
+|---|---|
+| Manifest missing or not a JSON object | `CHECK manifest FAILED: tenant.json unreadable` |
+| A field missing, malformed or not in the table | `CHECK manifest FAILED: tenant.json <dotted path>` |
+| `edit_scope` reaches a reserved, policy or protected path | `CHECK manifest FAILED: tenant.json edit_scope` |
+| Floors missing, not an object, or a field malformed | `CHECK manifest FAILED: floors.json unreadable`, or `floors.json <path>` |
+| A required tenant check left out | `CHECK manifest FAILED: floor tenant_checks <name>` |
+| Mutation break below the floor | `CHECK manifest FAILED: floor thresholds.mutation_break 95` |
+| A floor path the protected-path file does not cover | `CHECK manifest FAILED: floor protected_paths <path>` |
+
+Every other check that reads the manifest prints the same line when the manifest is broken. No existing check's line changes for this repository's manifest.
+
+### What the batch moves
+
+`tenant.json`, `floors.json`, `scripts/checks.ts`, `scripts/ci/producer.ts`, `specs/SPEC-001-delivery-pipeline.md` (R1 amended, "Tenant manifest" section, R239 to R241), `specs/protected-paths.txt`, `CLAUDE.md` (check order, file map, command), `README.md` (16 checks), `traceability.md`, `video/build.ts` and `video/explanations.yaml` (the manifest check in the video's order), the new `test/manifest.test.ts`, eight changed test files, and `docs/progress.json` and `docs/progress.svg` for the tree after landing.
+
+### Independent review
+
+A validator subagent got the spec rows, the code, the tests and the diff, not this note. It could not run anything.
+
+| Finding | Rank | Action |
+|---|---|---|
+| The signatures check read the manifest at HEAD and the files it names at each parent. One unsigned commit could point `protected_paths` at a new file its parent lacks, and then nothing was guarded; or point `approvers` at a new file and be judged by its own copy | Critical | Fixed. Each commit is judged by the manifest as of its parent, or by the pre-manifest names where the parent has none, and `tenant.json` and the protected-path file are always guarded. A test makes both attacks; it fails on the code before the fix |
+| `edit_scope` could reach the protected-path, allowlist or SCA exception files, `tenant.json` or `floors.json` | Medium | Fixed in R239 and `readManifest`, with tests |
+| An `edit_scope` entry with no trailing `/`, such as `specs`, did not overlap `specs/` | Medium | Fixed: overlaps ignore a trailing `/` |
+| `specs.id` such as `a)\|(b` compiled inside the checks' group but broke out of it | Low | Fixed: the pattern must compile on its own |
+| With both `build` and `deploy` missing, `deploy` was named before `build.artifact`; with a bad `trace.adapter`, the adapter was named before a key the table does not name | Low | Fixed to follow the table's order, with tests |
+| Floor lists may be empty, which R240 did not say | Low | R240 now says so |
+| No test showed other checks printing the manifest's line, or the install, allowlist, iac and SCA paths coming from the manifest, or the signatures check with another tenant's names | Medium | Tests added for each |
+| The floors require that a tenant check is defined, not what it runs: `["true"]` meets the test floor, and `install` may drop `--ignore-scripts` | High | Not fixed. Decision 0011 point 12 runs the tenant's commands, so a floor cannot judge them. The control is the approver's signature on `tenant.json`, which this batch makes a protected path. An unsigned candidate can still run a manifest command in CI before the signatures check fails, as it already can by editing `scripts/checks.ts`. That is the gap "Checks before `main`" accepts until the signatures check runs first with `main`'s code |
+| The scope check's use of the manifest-named protected list at the base has no test of its own | Medium | Not fixed. R239 keeps `edit_scope` clear of every protected path, and `produces` must lie inside `edit_scope`, so no valid task reaches that branch. The task check's `invalid produces` covers it |
+| The producer's commands read the manifest at HEAD, but only its pure functions are tested with another tenant | Low | Not fixed. The CLI tests commit this repository's manifest |
+| The trace test uses `lib/` for both trailer paths and tagged exports | Low | Not fixed |
+| The task and scope checks fail as `tenant.json unreadable` for a candidate carrying a `Task:` trailer whose merge base predates the manifest | Low | Not fixed; it fails closed, and producer deliveries branch from `main` |
+| A backtracking ID pattern such as `(a+)+b` is accepted | Low | Not fixed; changing `tenant.json` needs a signature |
+
+### Found outside this batch
+
+`proposals/agent-lands-main/CLAUDE.proposed.md` was staged before the factory copy. Landed as it is, it would turn CLAUDE.md's title and purpose back to who-gets-the-keys. It needs rebuilding on the current CLAUDE.md, or dropping. `pipeline.yml` line 7 still says "fifteen ordered checks"; it is left for a later signed change.

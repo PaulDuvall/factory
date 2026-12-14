@@ -1,0 +1,31 @@
+# Owner approval of 2026-12-14 (backlog factory-mfs, decision 0011 item C): the checks read this tenant's facts from
+# tenant.json and hold it to the factory's floors in floors.json, and the manifest check runs first. JSON, not YAML,
+# by the owner's choice: CI has no node_modules before the install check. The signatures check judges each commit by
+# the manifest as of its parent. Nothing deployable changes (SPEC-001-R232). Batch notes: docs/notes/factory-mfs.md.
+message: checks: read tenant facts from tenant.json, held to floors.json (owner, 2026-12-14)
+spec: SPEC-001-R1
+spec: SPEC-001-R239
+spec: SPEC-001-R240
+spec: SPEC-001-R241
+move: README.md README.md
+move: docs/progress.json docs/progress.json
+move: docs/progress.svg docs/progress.svg
+move: floors.json floors.json
+move: scripts/checks.ts scripts/checks.ts
+move: scripts/ci/producer.ts scripts/ci/producer.ts
+move: SPEC-001-delivery-pipeline.md specs/SPEC-001-delivery-pipeline.md
+move: protected-paths.txt specs/protected-paths.txt
+move: tenant.json tenant.json
+move: test/checks.test.ts test/checks.test.ts
+move: test/manifest.test.ts test/manifest.test.ts
+move: test/producer.test.ts test/producer.test.ts
+move: test/sca-exceptions.test.ts test/sca-exceptions.test.ts
+move: test/scenarios.test.ts test/scenarios.test.ts
+move: test/signatures.test.ts test/signatures.test.ts
+move: test/task-scope.test.ts test/task-scope.test.ts
+move: test/test-check.test.ts test/test-check.test.ts
+move: test/video.test.ts test/video.test.ts
+move: traceability.md traceability.md
+move: video/build.ts video/build.ts
+move: video/explanations.yaml video/explanations.yaml
+move: CLAUDE.proposed.md CLAUDE.md
