@@ -92,9 +92,67 @@ export function pipelineNpmFinding(pipeline: string): boolean {
       tool !== "npm" || !/^\s+ci(?:\s+--(?:ignore-scripts|no-audit|no-fund))+\s*$/.test(rest) || !/\s--ignore-scripts(?:\s|$)/.test(rest)));
 }
 
+// ---------- requirement ID patterns (SPEC-001-R239) ----------
+// A manifest's specs.id is one or more alternatives separated by "|". Each is a sequence of literal letters, digits,
+// "-", "_" and ".", and "\d" (one digit), "\d{n}" (n digits) or "\d+" (one or more). "\d+" is never followed by a
+// digit or another "\d", so it takes every digit it can and matching never backtracks. The checks match IDs by hand,
+// so no regular expression is ever built from a manifest.
+type IdToken = string | { min: number; more: boolean };
+
+function idAlternative(text: string): IdToken[] | undefined {
+  const tokens: IdToken[] = [];
+  for (let i = 0; i < text.length; ) {
+    const prev = tokens.at(-1);
+    const afterMore = typeof prev === "object" && prev.more;
+    if (text.startsWith("\\d", i)) {
+      const count = /^\{([1-9]\d?)\}/.exec(text.slice(i + 2));
+      const more = !count && text.charAt(i + 2) === "+";
+      if (afterMore) return undefined;
+      tokens.push({ min: count ? Number(count[1]) : 1, more });
+      i += 2 + (count ? count[0].length : more ? 1 : 0);
+    } else {
+      const c = text.charAt(i);
+      if (!/^[A-Za-z0-9._-]$/.test(c) || (afterMore && /\d/.test(c))) return undefined;
+      tokens.push(c);
+      i += 1;
+    }
+  }
+  return tokens.length > 0 ? tokens : undefined;
+}
+
+/** The alternatives of a requirement ID pattern, or undefined when it breaks the rules above. @requirement SPEC-001-R239 */
+export function idPattern(pattern: string): IdToken[][] | undefined {
+  const alternatives = pattern.split("|").map(idAlternative);
+  return alternatives.every((a) => a !== undefined) ? (alternatives as IdToken[][]) : undefined;
+}
+
+// The end of one alternative matched at `at` in `text`, or -1.
+function idEnd(text: string, at: number, tokens: readonly IdToken[]): number {
+  let i = at;
+  for (const t of tokens) {
+    if (typeof t === "string") {
+      if (text.charAt(i) !== t) return -1;
+      i += 1;
+      continue;
+    }
+    let n = 0;
+    while (/^\d$/.test(text.charAt(i + n)) && (t.more || n < t.min)) n += 1;
+    if (n < t.min) return -1;
+    i += n;
+  }
+  return i;
+}
+
+// The end of the first alternative that matches at `at`, as a regular expression's alternation takes it, or -1.
+const idPrefixEnd = (text: string, at: number, pattern: string): number =>
+  (idPattern(pattern) ?? []).map((a) => idEnd(text, at, a)).find((end) => end >= 0) ?? -1;
+
+/** Whether `id` is one whole requirement ID of `pattern`. @requirement SPEC-001-R239 */
+export const isIdOf = (id: string, pattern: string): boolean => (idPattern(pattern) ?? []).some((a) => idEnd(id, 0, a) === id.length);
+
 /** The requirement IDs a spec defines, one per table row "| <ID> |", where `id` is the manifest's specs.id. */
 export function requirementIds(specText: string, id: string): string[] {
-  return [...specText.matchAll(new RegExp(`^\\| (${id}) \\|`, "gm"))].map((m) => m[1] ?? "");
+  return [...specText.matchAll(/^\| ([^|\s]+) \|/gm)].map((m) => m[1] ?? "").filter((cell) => isIdOf(cell, id));
 }
 
 export function names(text: string, id: string): boolean {
@@ -118,7 +176,12 @@ export function exportsOf(source: string, id: string): ExportInfo[] {
       while (j >= 0 && !(lines[j] ?? "").includes("/**")) doc.unshift(lines[j--] ?? "");
       doc.unshift(lines[j] ?? "");
     }
-    const tags = [...doc.join("\n").matchAll(new RegExp(`@requirement\\s+(${id})`, "g"))].map((t) => t[1] ?? "");
+    const text = doc.join("\n");
+    const tags = [...text.matchAll(/@requirement\s+/g)].flatMap((t) => {
+      const at = t.index + t[0].length;
+      const end = idPrefixEnd(text, at, id);
+      return end > at ? [text.slice(at, end)] : [];
+    });
     out.push({ name: m[1] ?? "", tags });
   });
   return out;
@@ -690,20 +753,12 @@ const json = (text: string | undefined): unknown => {
   }
 };
 
-// A requirement ID pattern with no "^" or "$" that compiles on its own, so it cannot close the group the checks wrap
-// it in, and matches no empty string (SPEC-001-R239).
-function isIdPattern(v: unknown): v is string {
-  if (typeof v !== "string" || v === "" || /[\^$]/.test(v)) return false;
-  try {
-    new RegExp(v);
-    return !new RegExp(`^(?:${v})$`).test("");
-  } catch {
-    return false;
-  }
-}
+const isIdPattern = (v: unknown): v is string => typeof v === "string" && idPattern(v) !== undefined;
 
-/** One whole requirement ID of the manifest's pattern. @requirement SPEC-001-R241 */
-export const idMatcher = (tenant: Pick<Manifest, "specs">): RegExp => new RegExp(`^(?:${tenant.specs.id})$`);
+/** Tests one whole requirement ID of the manifest's pattern. @requirement SPEC-001-R241 */
+export interface IdMatcher { test(id: string): boolean }
+/** @requirement SPEC-001-R241 */
+export const idMatcher = (tenant: Pick<Manifest, "specs">): IdMatcher => ({ test: (id) => isIdOf(id, tenant.specs.id) });
 
 /**
  * The manifest's fields after their rules (SPEC-001-R239), or the name of the first field, in schema order, that is

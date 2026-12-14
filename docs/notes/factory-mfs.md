@@ -214,6 +214,7 @@ Done when, from the backlog: `npm run scenarios` gives every scenario the same c
 | A `check:manifest` npm script | None; `node scripts/checks.ts manifest` | The agent may not edit `package.json`. A signed change can add the script |
 | The mutation floor binds the threshold | It binds the manifest's `thresholds.mutation_break` only | The mutation check still reads Stryker's own `thresholds.break` until factory-trc passes thresholds on the command line |
 | The signatures check reads the manifest | It reads the manifest as of each commit's parent, and always guards `tenant.json` and the protected-path file | The review's critical finding, below |
+| `specs.id` is a regular expression | `specs.id` is a form: literals, `\d`, `\d{n}` and `\d+` between top-level `\|`, with no digit after `\d+`. The checks match it by hand | Semgrep's `p/default` flags every regular expression built from a variable (`detect-non-literal-regexp`), so the sast check failed on the batch, as the scenario run showed. Matching by hand also means no manifest can make a check backtrack. Both of today's forms, `SPEC-\d{3}-R\d+` and `REQ-\d+`, still hold |
 | `edit_scope` stays clear of the specs directory, `tasks/`, the approvers file and protected paths | Also of `tenant.json`, `floors.json`, the protected-path, allowlist and SCA exception files and their evidence file, compared without a trailing `/` | The review's medium findings, below |
 
 Stays as it is until a later item:
@@ -253,7 +254,7 @@ A validator subagent got the spec rows, the code, the tests and the diff, not th
 | The signatures check read the manifest at HEAD and the files it names at each parent. One unsigned commit could point `protected_paths` at a new file its parent lacks, and then nothing was guarded; or point `approvers` at a new file and be judged by its own copy | Critical | Fixed. Each commit is judged by the manifest as of its parent, or by the pre-manifest names where the parent has none, and `tenant.json` and the protected-path file are always guarded. A test makes both attacks; it fails on the code before the fix |
 | `edit_scope` could reach the protected-path, allowlist or SCA exception files, `tenant.json` or `floors.json` | Medium | Fixed in R239 and `readManifest`, with tests |
 | An `edit_scope` entry with no trailing `/`, such as `specs`, did not overlap `specs/` | Medium | Fixed: overlaps ignore a trailing `/` |
-| `specs.id` such as `a)\|(b` compiled inside the checks' group but broke out of it | Low | Fixed: the pattern must compile on its own |
+| `specs.id` such as `a)\|(b` compiled inside the checks' group but broke out of it | Low | Fixed: `specs.id` is no longer a regular expression, and `(` is not in its form |
 | With both `build` and `deploy` missing, `deploy` was named before `build.artifact`; with a bad `trace.adapter`, the adapter was named before a key the table does not name | Low | Fixed to follow the table's order, with tests |
 | Floor lists may be empty, which R240 did not say | Low | R240 now says so |
 | No test showed other checks printing the manifest's line, or the install, allowlist, iac and SCA paths coming from the manifest, or the signatures check with another tenant's names | Medium | Tests added for each |
@@ -262,7 +263,11 @@ A validator subagent got the spec rows, the code, the tests and the diff, not th
 | The producer's commands read the manifest at HEAD, but only its pure functions are tested with another tenant | Low | Not fixed. The CLI tests commit this repository's manifest |
 | The trace test uses `lib/` for both trailer paths and tagged exports | Low | Not fixed |
 | The task and scope checks fail as `tenant.json unreadable` for a candidate carrying a `Task:` trailer whose merge base predates the manifest | Low | Not fixed; it fails closed, and producer deliveries branch from `main` |
-| A backtracking ID pattern such as `(a+)+b` is accepted | Low | Not fixed; changing `tenant.json` needs a signature |
+| A backtracking ID pattern such as `(a+)+b` is accepted | Low | Fixed by the same change: the form has no groups, and matching never backtracks |
+
+### Lesson
+
+The preflight list in CLAUDE.md names tsc, ESLint, Vitest and the trace, slides and secrets checks, not sast. The batch passed all of those. Its first scenario run then failed 11 of the 19 local scenarios at the sast check, on `detect-non-literal-regexp`, so main's own checks would have failed after landing. A batch that changes `scripts/` should run the sast check in its preflight; a later CLAUDE.md change can add it.
 
 ### Found outside this batch
 

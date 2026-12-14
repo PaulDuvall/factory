@@ -15,7 +15,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CheckFailure, guardedBy, idMatcher, inDeliveryScope, type Manifest, manifestAt, protectedPaths, readTask, TASK_ID, type Task } from "../checks.ts";
+import { CheckFailure, guardedBy, idMatcher, type IdMatcher, inDeliveryScope, type Manifest, manifestAt, protectedPaths, readTask, TASK_ID, type Task } from "../checks.ts";
 
 export { TASK_ID };
 export const SUBJECT = /^[A-Za-z0-9][A-Za-z0-9 ,.:;'()/_-]{0,71}$/;
@@ -150,7 +150,7 @@ export function scopeRefusal(entries: readonly StagedEntry[], protectedList: rea
 
 // The candidate commit's message: the owner's subject, then the trailers the checks and the receipt read, with one Spec
 // trailer per requirement the signed task cites. `ids` matches one whole requirement ID of the manifest's pattern.
-export function commitMessage(task: string, requirements: readonly string[], subject: string, runUrl: string, ids: RegExp): string {
+export function commitMessage(task: string, requirements: readonly string[], subject: string, runUrl: string, ids: IdMatcher): string {
   if (!TASK_ID.test(task)) throw new ProducerRefusal("input task");
   if (requirements.length === 0 || !requirements.every((id) => ids.test(id) && !/\s/.test(id))) throw new ProducerRefusal("task requirements");
   if (!SUBJECT.test(subject)) throw new ProducerRefusal("input subject");

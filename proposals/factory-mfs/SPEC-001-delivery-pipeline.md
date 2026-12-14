@@ -47,7 +47,7 @@ Decision 0011, points 8, 9, 11 and 12: a tenant repository describes itself in a
 |---|---|
 | `version` | `1` |
 | `specs.dir` | The specs directory, a relative path ending in `/` |
-| `specs.id` | A regular expression for one requirement ID, with no `^` or `$`, that compiles on its own and does not match the empty string |
+| `specs.id` | The form of one requirement ID: one or more alternatives separated by `\|`, each a sequence of literal letters, digits, `-`, `_` and `.`, and `\d` (one digit), `\d{n}` (n digits, n from 1 to 99) or `\d+` (one or more digits), where no digit and no `\d` follows `\d+`. The checks match it themselves and build no regular expression from it, so a manifest cannot make one backtrack. `SPEC-\d{3}-R\d+` is this repository's |
 | `trace.adapter` | `trailers-and-tags`, with `trace.trailer_paths` and `trace.tagged_exports`, each a list of relative paths ending in `/`; or `test-titles`, with neither |
 | `edit_scope` | A list of relative paths, a directory ending in `/`, with no segment that starts with `.` |
 | `protected_paths`, `approvers`, `allowlist` | The protected-path file, the allowed signers file and the dependency allowlist, each a relative path not ending in `/` |

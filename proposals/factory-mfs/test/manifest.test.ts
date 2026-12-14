@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
-  CheckFailure, FLOORS, MANIFEST, ORDER, floorFailure, floorsFields, idMatcher, loadManifest, manifestFields, protectedPaths, readManifest, reservedPaths, scopeCheck,
+  CheckFailure, FLOORS, MANIFEST, ORDER, exportsOf, floorFailure, floorsFields, idMatcher, loadManifest, manifestFields, protectedPaths, readManifest, requirementIds, reservedPaths, scopeCheck,
   signatureId, taskCheck, traceCheck, type Manifest,
 } from "../scripts/checks.ts";
 import { agentPrompt, commitMessage, editRules, scopeRefusal } from "../scripts/ci/producer.ts";
@@ -100,6 +100,17 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
     expect(idMatcher(OTHER).test("SPEC-014-R1")).toBe(false);
     expect(fieldsOf({ ...OTHER, deploy: { terraform: "infra", paths: ["lib"] } })).toBe("build.artifact");
     expect(fieldsOf({ ...OTHER, build: { artifact: "dist/a.zip" } })).toBe("ok");
+    for (const id of ["R\\d+-\\d{2}", "REQ-\\d+|SPEC-\\d{3}-R\\d+", "a.b_c-1", "\\d{12}"]) expect([id, fieldsOf({ ...OTHER, specs: { dir: "r/", id } })]).toEqual([id, "ok"]);
+  });
+
+  it("SPEC-001-R239 matches requirement IDs by the manifest's form, with no regular expression built from it", () => {
+    const form = "REQ-\\d+|SPEC-\\d{3}-R\\d+";
+    expect(["REQ-1", "REQ-120", "SPEC-014-R7", "SPEC-14-R7", "REQ-", "REQ-1a", "XREQ-1", "SPEC-014-R"].map((id) => idMatcher({ specs: { dir: "r/", id: form } }).test(id)))
+      .toEqual([true, true, true, false, false, false, false, false]);
+    expect(requirementIds("| REQ-1 | a |\n| REQ-1. | b |\n| SPEC-001-R2 | c |\nREQ-9\n| REQ-3 |x|\n|REQ-4 | d |\n", form)).toEqual(["REQ-1", "SPEC-001-R2", "REQ-3"]);
+    const source = "/**\n * @requirement REQ-12.\n * @requirement SPEC-001-R3, @requirement none\n */\nexport const x = 1;\nexport const y = 2;\n";
+    expect(exportsOf(source, form)).toEqual([{ name: "x", tags: ["REQ-12", "SPEC-001-R3"] }, { name: "y", tags: [] }]);
+    expect(idMatcher({ specs: { dir: "r/", id: "R\\d{2}" } }).test("R123")).toBe(false);
   });
 
   it("SPEC-001-R239 fails a missing file, or one that holds no JSON object, as tenant.json unreadable", () => {
@@ -128,6 +139,9 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
       [{ "deploy.terraform": "infra/sandbox/" }, "deploy.terraform"], [{ "deploy.region": "x" }, "deploy.region"],
       // A pattern that closes the group the checks wrap it in; a key the table does not name before a bad adapter; build before deploy.
       [{ "specs.id": "a)|(b" }, "specs.id"], [{ trace: { adapter: "x", extra: 1 } }, "trace.extra"], [{ build: undefined, deploy: undefined }, "build.artifact"],
+      // Only literals, \d, \d{n} and \d+ between top-level |, with no digit after \d+.
+      [{ "specs.id": "R\\w+" }, "specs.id"], [{ "specs.id": "R\\d+\\d" }, "specs.id"], [{ "specs.id": "R\\d+0" }, "specs.id"], [{ "specs.id": "A||B" }, "specs.id"],
+      [{ "specs.id": "R\\d{0}" }, "specs.id"], [{ "specs.id": "R\\d{3}+" }, "specs.id"], [{ "specs.id": "R|" }, "specs.id"], [{ "specs.id": "(a+)+b" }, "specs.id"],
     ];
     for (const [change, field] of cases) expect([change, fieldsOf(changed(change))]).toEqual([change, field]);
     expect(fieldsOf(changed({ "checks.mutation": undefined }))).toBe("ok");
