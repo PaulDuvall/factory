@@ -57,6 +57,12 @@ A validator subagent got the staged files and the R12 row.
 
 The mutation check mutates only `src/`, so this batch cannot move the mutation score.
 
+## Owner preflight, 2026-12-14
+
+`land.sh`'s preflight on the owner's Mac failed two of the new tests: the check's copy exited 0 with no output. `scripts/checks.ts` runs `main()` only when `import.meta.url` is `file://` and its own path. On macOS `tmpdir()` is under `/var`, a symlink to `/private/var`, so the copy's path never matched, and it ran nothing. Fixed in the staged test with `realpathSync(mkdtempSync(...))`, as `test/test-check.test.ts` already does. Reproduced on Linux with a symlinked `TMPDIR`: two failures before the fix, none after.
+
+The tests' first failing expectation caught it, so a copy that runs nothing cannot pass them.
+
 ## Owner step
 
 Land it with `scripts/bootstrap/land.sh proposals/signatures-baseline` once Actions is on. `docs/notes/autonomous-run-2026-12-13.md` gives the full order.

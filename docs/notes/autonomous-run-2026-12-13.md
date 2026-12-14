@@ -28,6 +28,10 @@ Status: done; the hand-off below is the owner queue.
 | 23:16 | Review fixes preflight | 451 tests pass; removing the exemption fails the new test; trace, slides, secrets pass |
 | 23:18 | Pushed to `main` (`b650098`) | secrets, trace, slides, test and sca pass on `main`; signatures still fails at `b12514b` until the batch lands |
 | 23:20 | macOS stand-in | The R12 tests pass with a BSD-style `seq` first on PATH; the batch adds no shell command |
+| 2026-12-14 | Owner steps 1 to 3 | Signing key set to the approver key (`SHA256:xOytoz…`, ECDSA-SK); clone at `1c1547b`; Actions on, ruleset skipped as expected |
+| 2026-12-14 | Owner step 4, first try | Stopped at the doctor; a direct doctor run then said ready. Most likely the YubiKey was not plugged in yet |
+| 2026-12-14 | Owner step 4, second try | Preflight failed two new tests on macOS: `/var` is a symlink, so the check's copy ran nothing. Fixed in the staged test; see `docs/notes/signatures-baseline.md` |
+| 2026-12-14 | Stand-in gap | The macOS stand-in now also needs a symlinked `TMPDIR`. With it, `test/doctor.test.ts` fails one test on unchanged `main` too; it passed on the owner's Mac, so it is the stand-in, not a defect |
 
 ## Not done, and why
 

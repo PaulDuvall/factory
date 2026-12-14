@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -222,7 +222,8 @@ describe("SPEC-001 checks", () => {
   });
 
   describe("SPEC-001-R12 signatures start after the baseline", () => {
-    const dir = mkdtempSync(join(tmpdir(), "sig-baseline-"));
+    // realpath: on macOS tmpdir() is under /var, a symlink, and checks.ts runs main() only when its path is the real one.
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "sig-baseline-")));
     const repo = join(dir, "repo");
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
     const git = (...args: string[]) =>
