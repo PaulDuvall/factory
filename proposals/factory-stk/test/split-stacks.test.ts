@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { git, lines, runScript, scratchDir, tempRepo, TIMEOUT, writeFiles, type TempRepo as Repo } from "./helpers/temp-repo.ts";
@@ -40,7 +40,7 @@ const stubTerraform = [
   '  "init "*) echo "Terraform has been successfully initialized!" ;;',
   '  "state pull") if [ -f "$remote" ]; then cat "$remote"; fi ;;',
   '  "state push")',
-  '    shift 2; [ "$1" != -force ] || shift',
+  '    shift 2; [ "$1" != -force ] || { [ -z "${STUB_FORCE_FAILS:-}" ] || { echo "Error: state lock" >&2; exit 1; }; shift; }',
   '    if [ "${STUB_PUSH_FAILS:-}" = "$dir" ]; then echo "Error acquiring the state lock" >&2; exit 1; fi',
   '    cp "$1" "$remote" ;;',
   '  "state rm") shift 2; for a in "$@"; do jq --arg a "$a" "$drop" "$remote" > "$remote.new" && mv "$remote.new" "$remote"; done ;;',
@@ -111,6 +111,19 @@ describe("SPEC-001-R242 the tenant stack holds the export app's seven resources,
     // The script moves exactly those seven.
     const list = /\nmoved="([^"]+)"\n/.exec(readFileSync(script, "utf8"))?.[1] ?? "";
     expect(list.split(/\s+/)).toEqual(SEVEN);
+    // The factory's policies name the tenant's function, table, role, boundary and key alias as strings, so each string
+    // must be the name the tenant stack gives that resource, or a rename there leaves a policy naming nothing.
+    const local = (text: string, name: string) => new RegExp(`\\n\\s+${name}\\s+= "([^"]+)"`).exec(text)?.[1];
+    for (const name of ["function_name", "role_path"]) expect([name, local(factory, name)]).toEqual([name, local(tenant, name)]);
+    const named = (type: string, name: string) => new RegExp(`resource "${type}" "${name}" \\{\\n\\s+name\\s+= "([^"]+)"`).exec(tenant)?.[1];
+    const role = named("aws_iam_role", "export_lambda");
+    const boundary = named("aws_iam_policy", "export_lambda_boundary");
+    const table = named("aws_dynamodb_table", "export_jobs");
+    expect([role, boundary, table].every(Boolean)).toBe(true);
+    expect(factory).toContain(`:role\${local.role_path}${role ?? ""}"`);
+    expect(factory).toContain(`:policy\${local.role_path}${boundary ?? ""}"`);
+    expect(factory).toContain(`:table/${table ?? ""}"`);
+    expect(/resource "aws_kms_alias" "sandbox" \{\n\s+name\s+= "([^"]+)"/.exec(factory)?.[1]).toBe("alias/who-gets-the-keys-sandbox");
   });
 
   it("SPEC-001-R242 moves the seven after one yes, writing the tenant's state first, then plans both stacks and applies nothing", () => {
@@ -193,6 +206,54 @@ describe("SPEC-001-R242 the tenant stack holds the export app's seven resources,
     expect((JSON.parse(readFileSync(join(repo.stub, "state-sandbox.json"), "utf8")) as { lineage: string }).lineage).toBe(lineage);
   }, TIMEOUT);
 
+  it("SPEC-001-R242 puts both states back, and plans infra/sandbox no further, when infra/factory's plan creates or deletes", () => {
+    const repo = makeRepo();
+    const before = readFileSync(join(repo.stub, "state-factory.json"), "utf8");
+    writeFileSync(join(repo.stub, "plan-factory.json"), '{"resource_changes":[{"change":{"actions":["delete"]}}]}');
+    // A tenant plan that would fail is never reached.
+    const r = run(repo, "y\n", { STUB_PLAN_FAILS: "sandbox" });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("A plan creates or deletes resources, so both states were put back as they were.");
+    expect(readFileSync(join(repo.stub, "state-factory.json"), "utf8")).toBe(before);
+    expect(managed(join(repo.stub, "state-sandbox.json"))).toEqual([]);
+    expect(r.calls.filter((c) => c.includes("-chdir=infra/sandbox plan "))).toEqual([]);
+    expect(summary(r.stdout)).toEqual(expect.arrayContaining([
+      "state: moved, then put back as it was", "infra/factory plan: 1 create(s) or delete(s)", "infra/sandbox plan: not planned",
+    ]));
+  }, TIMEOUT);
+
+  it("SPEC-001-R242 stops and names the saved state when it cannot put infra/factory's state back", () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo.stub, "plan-sandbox.json"), '{"resource_changes":[{"change":{"actions":["create"]}}]}');
+    const r = run(repo, "y\n", { STUB_FORCE_FAILS: "1" });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("Could not put infra/factory's state back: Error: state lock");
+    expect(r.out).toMatch(/It is saved in \S+\/factory\.tfstate\./);
+    expect(r.calls.filter((c) => c.includes(" state rm "))).toEqual([]);
+    expect(summary(r.stdout)).toEqual(expect.arrayContaining([
+      "result: stopped: Could not put infra/factory's state back: Error: state lock", "state: moved the seven to infra/sandbox",
+    ]));
+  }, TIMEOUT);
+
+  it("SPEC-001-R242 says how many of the seven each state holds when it refuses states in neither form", () => {
+    // Both hold the seven, as after a run that stopped between its two writes.
+    const repo = makeRepo([...FACTORY_ONLY, ...SEVEN], SEVEN);
+    const r = run(repo, "y\n");
+    expect(r.status).toBe(1);
+    expect(summary(r.stdout)).toContain("state: infra/factory holds 7 of the seven; infra/sandbox 7, of 7 in all");
+  }, TIMEOUT);
+
+  it("SPEC-001-R225 names no account ID in the summary, even in a saved-state path that holds one", () => {
+    const repo = makeRepo();
+    const tmp = join(repo.stub, ACCOUNT);
+    mkdirSync(tmp);
+    const r = run(repo, "y\n", { TMPDIR: tmp });
+    expect(r.status).toBe(0);
+    expect(r.stdout.slice(0, r.stdout.indexOf("--- split-stacks.sh summary"))).toContain(ACCOUNT);
+    expect(summary(r.stdout).find((line) => line.startsWith("saved states: "))).toMatch(/\/<account>\/split-stacks-saved\.\w+$/);
+    expect(summary(r.stdout).join("\n")).not.toContain(ACCOUNT);
+  }, TIMEOUT);
+
   it("SPEC-001-R242 moves nothing back on a rerun whose plan creates or deletes, and exits 1", () => {
     const repo = makeRepo(FACTORY_ONLY, SEVEN);
     writeFileSync(join(repo.stub, "plan-factory.json"), '{"resource_changes":[{"change":{"actions":["create"]}}]}');
@@ -220,6 +281,7 @@ describe("SPEC-001-R242 the tenant stack holds the export app's seven resources,
     expect(readFileSync(join(repo.stub, "state-factory.json"), "utf8")).toBe(before);
     expect(managed(join(repo.stub, "state-sandbox.json"))).toEqual([]);
     expect(r.calls.filter((c) => c.includes(" plan "))).toEqual([]);
+    expect(summary(r.stdout)).toContain("state: not moved: infra/factory's state was not written, and the seven left infra/sandbox's again");
   }, TIMEOUT);
 
   it.each([

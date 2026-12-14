@@ -511,6 +511,17 @@ say "" "Step 3 of 7: sandbox account ${sandbox_id}: infra/factory, then infra/sa
 # The factory stack first: the tenant stack reads its KMS key (docs/notes/factory-stk.md).
 init_backend sandbox infra/factory "$sandbox_bucket"
 init_backend sandbox infra/sandbox "$sandbox_bucket"
+# Until scripts/bootstrap/split-stacks.sh has moved them, infra/factory's state holds the export app's resources, and
+# its plan would delete them (SPEC-001-R242).
+if ! sandbox terraform -chdir=infra/factory state pull </dev/null >"$work/factory.tfstate" 2>"$work/init.log"; then
+  shown < "$work/init.log"
+  fail "Cannot read infra/factory's state."
+fi
+held="$(jq -r '.resources[]? | select(.mode == "managed") | "\(.type).\(.name)"' "$work/factory.tfstate")"
+if grep -qxF aws_lambda_function.export <<<"$held"; then
+  fail "infra/factory's state still holds the export app, so its plan would delete it. Nothing in step 3 was applied." \
+    "Run scripts/bootstrap/split-stacks.sh first (docs/notes/factory-stk.md), then run this again."
+fi
 if [ -n "$attached" ]; then
   say "The SCP is attached, so a change to the export Lambda, its table, its log group or the roles fails at apply." \
     "Make those through the pipeline, or as who-gets-the-keys-break-glass (scripts/bootstrap/aws.sh, step 4)." \

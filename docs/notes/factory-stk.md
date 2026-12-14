@@ -49,7 +49,7 @@ On 2026-12-14, with Terraform 1.16.6 and local state files, not AWS:
 | A plan that creates, so the move is undone | The factory state came back at its saved serial with `state push -force`; the tenant held no resource |
 | Split after the undo | The same as the first split; the tenant's lineage stayed the same |
 
-`test/split-stacks.test.ts` runs the script's 14 cases against stand-ins for `aws` and `terraform`. No plan in this batch has run against the sandbox account. The owner's run of `split-stacks.sh` is the first.
+`test/split-stacks.test.ts` runs the script's 18 cases against stand-ins for `aws` and `terraform`. No plan in this batch has run against the sandbox account. The owner's run of `split-stacks.sh` is the first.
 
 ## Expected plans
 
@@ -68,7 +68,7 @@ Expected: no change in either stack. One exception is possible. If the Lambda's 
 |---|---|---|
 | `infra/factory` plan | Deletes the seven: its state holds them, its files do not | No change |
 | `infra/sandbox` plan | Creates the seven: its state is empty | No change, or the update above |
-| `aws-setup.sh` | Do not run it: its plan of `infra/factory` would delete the seven if the typed confirm were given | Plans both stacks |
+| `aws-setup.sh` | Stops before its plans, naming `split-stacks.sh`: its plan of `infra/factory` would delete the seven | Plans both stacks |
 | On-demand B14 | Shows creates, not a replace | Shows the replace |
 
 ### Who-gets-the-keys's deploys stop working
@@ -83,4 +83,15 @@ The who-gets-the-keys repository's pipeline holds the deploy role's trust. It pl
 
 ## Review
 
-The validator's findings, and what was not fixed, follow once the review has run.
+An independent validator read the batch against SPEC-001-R242, R86, R217, R225 and R221 on 2026-12-14. It found no blocking defect, and it compared the rendered policy JSON by reading, not by a plan.
+
+| Finding | Done |
+|---|---|
+| The factory's policies name the tenant's role, boundary, table, function and key alias as strings, and no test tied them to the tenant stack | Fixed: the first test in `test/split-stacks.test.ts` checks each string against the name the tenant stack gives |
+| `aws-setup.sh` run before the split would plan deleting the seven, stopped only by the typed word `delete` | Fixed: it stops before its plans while `infra/factory`'s state holds `aws_lambda_function.export`, and R242 says so |
+| A plan that creates or deletes, followed by a plan that fails, left the move in place | Fixed: each plan is judged as it runs, and the first that creates or deletes puts both states back, so the tenant plan never runs |
+| No test covered the account masking, a failed put-back, or the summary after a failed write | Fixed: three tests, and two mutations, removing the masking and renaming the tenant's role, each fail one |
+| An interrupt between the two state writes leaves the seven in both states, with no recovery steps | Partly fixed: the summary now says which write the run stopped at and how many of the seven each state holds. Recovery stays a step the agent gives from that summary, because an automatic repair of two states that disagree risks more than it saves |
+| The deploy role's state grant, `sandbox/*`, still covers the factory's state | Not fixed, and recorded on backlog `factory-vrf`. The grant changes the deploy role, so break-glass must apply it, and `factory-vrf` already changes that role's trust in the same apply. Until then the tenant pipeline that holds the trust is who-gets-the-keys's, whose deploys need an owner's approval |
+| `stopped with status <n>` has no test | Not fixed: no input in the stand-ins reaches a failure that no message names. The handler is the same as `aws-setup.sh`'s |
+| SPEC-001-R8 still names `infra/sandbox` and `infra/org` | Not changed: SPEC-001-R241 maps R8's directories to the manifest's `iac`, which lists all three |

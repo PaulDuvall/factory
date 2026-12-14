@@ -16,7 +16,7 @@ usage() {
   echo "  Saves both stacks' state, moves these resources from infra/factory's state to infra/sandbox's, then plans"
   echo "  both stacks and applies nothing:"
   printf '    %s\n' $moved
-  echo "  If either plan creates, deletes or replaces anything, it puts both states back as they were."
+  echo "  If a plan creates, deletes or replaces anything, it plans no further and puts both states back as they were."
   echo "  When infra/sandbox's state already holds all seven, it moves nothing and only plans."
 }
 
@@ -134,6 +134,7 @@ elif [ "$in_factory" = 0 ] && [ "$in_tenant" = 7 ]; then
   summary_state="already split, nothing moved"
   say "infra/sandbox's state already holds the seven resources, and infra/factory's none. Nothing to move."
 else
+  summary_state="infra/factory holds ${in_factory} of the seven; infra/sandbox ${in_tenant}, of ${tenant_all} in all"
   say "infra/factory's state holds ${in_factory} of the seven, and infra/sandbox's ${in_tenant}, of ${tenant_all} in all."
   refuse "The states are neither before nor after the split, so this moves nothing." \
     "Both states are saved in ${backup}. Paste the summary to the agent."
@@ -163,11 +164,14 @@ if [ -n "$split" ]; then
   done
   tf sandbox state push "$work/mv/sandbox.tfstate" 2>"$work/err" ||
     refuse "Cannot write infra/sandbox's state: $(tail -n 1 "$work/err")"
+  # Until the factory's push succeeds, both states hold the seven; the summary says so if the run stops here.
+  summary_state="stopped between the two writes; the saved states are below"
   if ! tf factory state push "$work/mv/factory.tfstate" 2>"$work/err"; then
     say "Cannot write infra/factory's state: $(tail -n 1 "$work/err")"
     tf sandbox state rm $moved >/dev/null 2>&1 ||
       fail "Could not take the seven out of infra/sandbox's state again. Both are in ${backup}. Paste the summary to the agent."
-    refuse "infra/factory's state was not written, and infra/sandbox's no longer holds the seven."
+    summary_state="not moved: infra/factory's state was not written, and the seven left infra/sandbox's again"
+    fail "infra/factory's state was not written, so the seven were taken out of infra/sandbox's state again."
   fi
   summary_state="moved the seven to infra/sandbox"
   say "Moved the seven to infra/sandbox's state."
@@ -194,28 +198,30 @@ judge() {
   esac
 }
 
+# undo: a plan creates or deletes a resource. After a move in this run, it puts both states back; either way it exits 1
+# and plans nothing more.
+undo() {
+  [ -n "$split" ] || fail "A plan creates or deletes resources, so the split is not complete. Nothing was applied."
+  say "" "A plan creates or deletes resources, so the move is undone. Nothing was applied."
+  tf factory state push -force "$backup/factory.tfstate" 2>"$work/err" ||
+    fail "Could not put infra/factory's state back: $(tail -n 1 "$work/err")" "It is saved in ${backup}/factory.tfstate."
+  summary_state="infra/factory's state put back; the seven are still in infra/sandbox's too"
+  tf sandbox state rm $moved >/dev/null 2>"$work/err" ||
+    fail "Could not take the seven out of infra/sandbox's state: $(tail -n 1 "$work/err")"
+  summary_state="moved, then put back as it was"
+  fail "A plan creates or deletes resources, so both states were put back as they were."
+}
+
 hash="$(jq -r '.resources[]? | select(.type == "aws_lambda_function" and .name == "export") |
   .instances[0].attributes.source_code_hash // empty' "$backup/factory.tfstate" "$backup/sandbox.tfstate" | head -n 1)"
 factory_counts="$(plan factory)" || { summary_factory="failed"; fail "terraform plan failed in infra/factory. Run this again to plan again."; }
 summary_factory="$(judge "$factory_counts")"
+[ "${factory_counts%% *}" = 0 ] || undo
 # The function's code hash as the state holds it, so a plan made here shows no code change.
 tenant_counts="$(plan sandbox -var "artifact_sha256=${hash}")" ||
   { summary_tenant="failed"; fail "terraform plan failed in infra/sandbox. Run this again to plan again."; }
 summary_tenant="$(judge "$tenant_counts")"
+[ "${tenant_counts%% *}" = 0 ] || undo
 
-case "${factory_counts%% *} ${tenant_counts%% *}" in
-  "0 0")
-    say "" "Neither plan creates or deletes anything. Nothing was applied."
-    [ "$factory_counts $tenant_counts" = "0 0 0 0" ] || say "Review the updates above: this run applied none of them."
-    ;;
-  *)
-    [ -n "$split" ] || fail "A plan creates or deletes resources, so the split is not complete. Nothing was applied."
-    say "" "A plan creates or deletes resources, so the move is undone. Nothing was applied."
-    tf factory state push -force "$backup/factory.tfstate" 2>"$work/err" ||
-      fail "Could not put infra/factory's state back: $(tail -n 1 "$work/err")" "It is saved in ${backup}/factory.tfstate."
-    tf sandbox state rm $moved >/dev/null 2>"$work/err" ||
-      fail "Could not take the seven out of infra/sandbox's state: $(tail -n 1 "$work/err")"
-    summary_state="moved, then put back as it was"
-    fail "A plan creates or deletes resources, so both states were put back as they were."
-    ;;
-esac
+say "" "Neither plan creates or deletes anything. Nothing was applied."
+[ "$factory_counts $tenant_counts" = "0 0 0 0" ] || say "Review the updates above: this run applied none of them."

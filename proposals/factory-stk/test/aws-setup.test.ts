@@ -103,6 +103,7 @@ const stubTerraform = [
   'name="${dir##*/}"',
   'last="${!#}"',
   'case "$1" in',
+  '  state) [ -z "${STUB_UNSPLIT:-}" ] || echo \'{"resources":[{"mode":"managed","type":"aws_lambda_function","name":"export"}]}\' ;;',
   '  version) printf \'{"terraform_version":"%s","platform":"linux_amd64"}\\n\' "${STUB_TF_VERSION:-1.16.6}" ;;',
   '  init) echo "Terraform has been successfully initialized!" ;;',
   "  plan)",
@@ -262,6 +263,7 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
       "aws sbx | iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com",
       `terraform sbx | -chdir=infra/factory init -input=false -reconfigure -lockfile=readonly -backend-config=bucket=${SANDBOX_BUCKET}`,
       `terraform sbx | -chdir=infra/sandbox init -input=false -reconfigure -lockfile=readonly -backend-config=bucket=${SANDBOX_BUCKET}`,
+      "terraform sbx | -chdir=infra/factory state pull",
       "terraform sbx | -chdir=infra/factory plan -input=false -out=",
       "terraform sbx | -chdir=infra/factory apply -input=false ",
       "terraform sbx | -chdir=infra/sandbox plan -input=false -out=",
@@ -427,6 +429,17 @@ describe("SPEC-001-R30 aws-setup.sh sets up the sandbox member account, its SCP 
     expect(index(skip.calls, "terraform mgmt | -chdir=infra/org plan ")).toBeGreaterThan(-1);
     expect(index(skip.calls, `gh sbx | variable set TRIAGE_MODEL --repo o/r --body ${PICKED}`)).toBeGreaterThan(-1);
     expect(lines(join(repo.stub, "applied")).map((line) => line.split(" from ")[0])).toEqual(["applied factory create", "applied org create"]);
+  }, TIMEOUT);
+
+  it("SPEC-001-R242 stops before it plans either stack while infra/factory's state still holds the export app", () => {
+    const repo = makeRepo();
+    const r = run(repo, "1\ny\n", { STUB_UNSPLIT: "1" });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("infra/factory's state still holds the export app, so its plan would delete it.");
+    expect(r.out).toContain("Run scripts/bootstrap/split-stacks.sh first (docs/notes/factory-stk.md), then run this again.");
+    expect(index(r.calls, "terraform sbx | -chdir=infra/factory state pull")).toBeGreaterThan(-1);
+    expect(r.calls.filter((call) => / -chdir=infra\/\w+ (plan|apply) /.test(call))).toEqual([]);
+    expect(existsSync(join(repo.stub, "applied"))).toBe(false);
   }, TIMEOUT);
 
   it("SPEC-001-R30 stops before any plan when npm run build writes no JavaScript, as the pipeline's build job does", () => {
