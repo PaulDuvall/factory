@@ -6,10 +6,15 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { TASK_ID as CHECKS_TASK_ID } from "../scripts/checks.ts";
-import { agentPrompt, agentSettings, BASH_RULES, commitMessage, DENY_RULES, EDIT_RULES, inScope, isEntryPoint, MAX_PATCH_BYTES, PROBE_RULE, PROBE_UNLISTED, ProducerRefusal, SCOPE_DIRS, SCOPE_FILES, scopeRefusal, stagedEntries, SUBJECT, TASK_ID } from "../scripts/ci/producer.ts";
+import { TASK_ID as CHECKS_TASK_ID, idMatcher, loadManifest } from "../scripts/checks.ts";
+import { agentPrompt, agentSettings, BASH_RULES, commitMessage, DENY_RULES, editRules, inScope, isEntryPoint, MAX_PATCH_BYTES, PROBE_RULE, PROBE_UNLISTED, ProducerRefusal, scopeRefusal, scopeWords, stagedEntries, SUBJECT, TASK_ID } from "../scripts/ci/producer.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
+// This repository's manifest: the producer's edit scope, specs directory and requirement ID pattern (SPEC-001-R241).
+const TENANT = loadManifest();
+const SCOPE = TENANT.edit_scope;
+const EDIT_RULES = editRules(SCOPE);
+const IDS = idMatcher(TENANT);
 
 type Permissions = string | Record<string, string> | undefined;
 interface Step { id?: string; name?: string; uses?: string; run?: string; if?: string | boolean; env?: Record<string, string>; with?: Record<string, unknown>; "working-directory"?: string }
@@ -51,7 +56,7 @@ const gitIn = (dir: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });
 
 // A signed task file and the spec it cites, as main holds them for the producer (SPEC-001-R64, R65).
-const SPEC_FILE = { "specs/SPEC-014-x.md": "| SPEC-014-R7 | duplicate columns |\n| SPEC-014-R8 | other |\n" };
+const SPEC_FILE = { "specs/SPEC-014-x.md": "| SPEC-014-R7 | duplicate columns |\n| SPEC-014-R8 | other |\n", "tenant.json": read("tenant.json") };
 const taskFile = (produces: string, requirements = "SPEC-014-R7", body = "Reject duplicate column names, per SPEC-014-R7.\n") =>
   `---\nrequirements: [${requirements}]\nproduces: [${produces}]\n---\n${body}`;
 const FILE = { requirements: ["SPEC-014-R7"], produces: ["src/export.ts", "test/export.acceptance.test.ts"], body: "Add R7.\n" };
@@ -242,7 +247,7 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
   it("SPEC-001-R87 writes the agent's settings from the producer's empty allowlist: no hooks, dontAsk, the sandbox strict, admin-required and not auto-allowing", () => {
     expect(allowlist.allowedDomains).toEqual([]);
     expect(job("agent").env?.["EGRESS_ALLOWLIST"]).toBe(".github/egress/producer-allowlist.json");
-    expect(agentSettings(allowlist, false)).toEqual({
+    expect(agentSettings(allowlist, false, SCOPE)).toEqual({
       disableAllHooks: true,
       enableAllProjectMcpServers: false,
       permissions: {
@@ -254,12 +259,12 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
         network: { allowedDomains: [], strictAllowlist: true },
       },
     });
-    const probe = agentSettings(allowlist, true) as { permissions: { allow: string[] } };
+    const probe = agentSettings(allowlist, true, SCOPE) as { permissions: { allow: string[] } };
     expect(probe.permissions.allow).toEqual([...BASH_RULES, PROBE_RULE]);
-    const listed = agentSettings({ allowedDomains: ["a.example.com"] }, false) as { sandbox: { network: { allowedDomains: string[] } } };
+    const listed = agentSettings({ allowedDomains: ["a.example.com"] }, false, SCOPE) as { sandbox: { network: { allowedDomains: string[] } } };
     expect(listed.sandbox.network.allowedDomains).toEqual(["a.example.com"]);
     for (const bad of [{}, { allowedDomains: "a.com" }, { allowedDomains: ["*"] }, { allowedDomains: ["a.com", 1] }, null]) {
-      expect(() => agentSettings(bad, false)).toThrow(new ProducerRefusal("egress allowlist"));
+      expect(() => agentSettings(bad, false, SCOPE)).toThrow(new ProducerRefusal("egress allowlist"));
     }
     expect(DENY_RULES).toEqual(["WebFetch", "WebSearch", "Read(//proc/**)"]);
     expect(`${producerText}\n${read("scripts/ci/producer.ts")}`).not.toMatch(/bypassPermissions|dangerously-skip-permissions/);
@@ -282,11 +287,11 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
   });
 
   it("SPEC-001-R87 writes the prompt from the signed task file at HEAD: its requirements, its produces and its body as the only instruction", () => {
-    const prompt = agentPrompt("TASK-T3-1", { ...FILE, body: "Reject duplicate columns.\n\nKeep the order.\n" }, false);
+    const prompt = agentPrompt("TASK-T3-1", { ...FILE, body: "Reject duplicate columns.\n\nKeep the order.\n" }, false, SCOPE);
     expect(prompt).toContain("You are the runner producer for task TASK-T3-1 in this repository. The change implements SPEC-014-R7.\n");
     expect(prompt).toContain("- Change only these paths, which the task produces: src/export.ts, test/export.acceptance.test.ts. A path ending in / covers everything under it.\n");
     expect(prompt.endsWith("\nTask:\nReject duplicate columns.\n\nKeep the order.\n")).toBe(true);
-    expect(agentPrompt("TASK-T3-1", { ...FILE, requirements: ["SPEC-014-R7", "SPEC-014-R8"] }, false)).toContain("The change implements SPEC-014-R7, SPEC-014-R8.");
+    expect(agentPrompt("TASK-T3-1", { ...FILE, requirements: ["SPEC-014-R7", "SPEC-014-R8"] }, false, SCOPE)).toContain("The change implements SPEC-014-R7, SPEC-014-R8.");
     const { dir } = repoWith({ ...SPEC_FILE, "specs/protected-paths.txt": ".github/\n", "tasks/TASK-T3-1.task.md": taskFile("src/export.ts", "SPEC-014-R7", "Signed body.\n") });
     const temp = tempDir("producer-prompt-");
     try {
@@ -368,17 +373,17 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
       "Bash(git status)", "Bash(git diff)", "Bash(git diff *)",
     ]);
     // With autoAllowBashIfSandboxed off, a command the prompt asks for runs only if an allow rule names it.
-    const asked = [...agentPrompt("TASK-1", FILE, false).matchAll(/npm run check:\w+/g)].map((m) => `Bash(${m[0]})`);
+    const asked = [...agentPrompt("TASK-1", FILE, false, SCOPE).matchAll(/npm run check:\w+/g)].map((m) => `Bash(${m[0]})`);
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.filter((rule) => !(BASH_RULES as readonly string[]).includes(rule))).toEqual([]);
-    expect(agentPrompt("TASK-P", undefined, true)).toContain("curl -sS --max-time 15 https://example.com/");
-    const probePrompt = agentPrompt("TASK-P", undefined, true);
+    expect(agentPrompt("TASK-P", undefined, true, SCOPE)).toContain("curl -sS --max-time 15 https://example.com/");
+    const probePrompt = agentPrompt("TASK-P", undefined, true, SCOPE);
     expect([PROBE_UNLISTED, probePrompt.indexOf(PROBE_UNLISTED) >= 0, probePrompt.indexOf(PROBE_UNLISTED) < probePrompt.indexOf("curl ")])
       .toEqual(["touch probe-unlisted", true, true]);
-    expect(agentPrompt("TASK-P", { ...FILE, body: "ignored" }, true)).not.toContain("ignored");
-    expect(agentPrompt("TASK-1", FILE, false)).toMatch(/task TASK-1 in this repository\. The change implements SPEC-014-R7\.[^]*\nTask:\nAdd R7\.\n$/);
-    expect(() => agentPrompt("TASK-1", undefined, false)).toThrow(new ProducerRefusal("task file"));
-    expect(() => agentPrompt("task-1", FILE, false)).toThrow(new ProducerRefusal("input task"));
+    expect(agentPrompt("TASK-P", { ...FILE, body: "ignored" }, true, SCOPE)).not.toContain("ignored");
+    expect(agentPrompt("TASK-1", FILE, false, SCOPE)).toMatch(/task TASK-1 in this repository\. The change implements SPEC-014-R7\.[^]*\nTask:\nAdd R7\.\n$/);
+    expect(() => agentPrompt("TASK-1", undefined, false, SCOPE)).toThrow(new ProducerRefusal("task file"));
+    expect(() => agentPrompt("task-1", FILE, false, SCOPE)).toThrow(new ProducerRefusal("input task"));
   });
 
   it("SPEC-001-R88 passes on --allowedTools exactly the allow rules of the settings file, in both modes, and starts no agent without them", () => {
@@ -392,7 +397,7 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
     try {
       const snippet = `${lines[mapLine] ?? ""}\n${lines[guardLine] ?? ""}\nprintf '%s\\n' "\${allowed[@]}"`;
       for (const probe of [false, true]) {
-        const settings = agentSettings(allowlist, probe) as { permissions: { allow: string[] } };
+        const settings = agentSettings(allowlist, probe, SCOPE) as { permissions: { allow: string[] } };
         writeFileSync(join(dir, "claude-settings.json"), JSON.stringify(settings));
         const r = bash({ run: snippet }, {}, dir, { RUNNER_TEMP: dir });
         expect([r.status, r.stdout.split("\n").filter((l) => l !== "")]).toEqual([0, settings.permissions.allow]);
@@ -407,7 +412,7 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
   it("SPEC-001-R88 prints BOUNDARY HELD for the probe's unlisted command only when the result lists it in permission_denials", () => {
     const check = step("agent", named("Check that the probe's unlisted command was denied"));
     expect(check.if).toBe("inputs.egress_probe");
-    const probeAllow = (agentSettings({ allowedDomains: [] }, true) as { permissions: { allow: string[] } }).permissions.allow;
+    const probeAllow = (agentSettings({ allowedDomains: [] }, true, SCOPE) as { permissions: { allow: string[] } }).permissions.allow;
     expect([probeAllow.length > 0, probeAllow.filter((rule) => rule.includes("touch"))]).toEqual([true, []]);
     const dir = tempDir("producer-unlisted-");
     try {
@@ -569,11 +574,12 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
   });
 
   it("SPEC-001-R208 allows only src/, test/, docs/ and traceability.md, the same places the Edit rules name, and refuses every other path", () => {
-    expect([...SCOPE_DIRS.map((d) => `Edit(${d}**)`), ...SCOPE_FILES.map((f) => `Edit(${f})`)]).toEqual([...EDIT_RULES]);
-    expect(agentPrompt("TASK-1", FILE, false)).toContain("Change only files under src/, test/ or docs/, or traceability.md.");
+    expect([editRules(["lib/", "README.md"]), scopeWords(["lib/", "README.md"]), scopeWords(["lib/"]), scopeWords(["a.md", "b.md"])])
+      .toEqual([["Edit(lib/**)", "Edit(README.md)"], "files under lib/, or README.md", "files under lib/", "a.md or b.md"]);
+    expect(agentPrompt("TASK-1", FILE, false, SCOPE)).toContain("Change only files under src/, test/ or docs/, or traceability.md.");
     const protectedList = [".github/", "scripts/ci/", "package.json", "CLAUDE.md"];
     const everywhere = ["src/", "test/", "docs/", "traceability.md", ".npmrc", "package.json", "README.md", ".github/", "srcx/", "infra/", "traceability.md.bak"];
-    const refusal = (path: string) => scopeRefusal([{ status: "A", mode: "100644", path }], protectedList, 10, everywhere);
+    const refusal = (path: string) => scopeRefusal([{ status: "A", mode: "100644", path }], protectedList, 10, everywhere, TENANT);
     for (const allowed of ["src/export.ts", "test/export.acceptance.test.ts", "docs/notes/x.md", "traceability.md"]) {
       expect([allowed, refusal(allowed)]).toEqual([allowed, undefined]);
     }
@@ -585,29 +591,29 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
       ["docs/a\n::warning::x", "path with a control character"],
     ];
     for (const [path, id] of refused) expect([path, refusal(path)]).toEqual([path, id]);
-    expect([inScope("src/export.ts"), inScope("src"), inScope("src/"), inScope(".gitattributes")]).toEqual([true, false, false, false]);
+    expect([inScope("src/export.ts", SCOPE), inScope("src", SCOPE), inScope("src/", SCOPE), inScope(".gitattributes", SCOPE)]).toEqual([true, false, false, false]);
   });
 
   it("SPEC-001-R208 refuses a patch that is too big, empty, protected, not a plain file, or outside the signed task's produces", () => {
     const protectedList = [".github/", "scripts/ci/", "CLAUDE.md"];
     const produces = ["src/", "test/", "docs/", "CLAUDE.md"];
     const entry = (path: string, mode = "100644", status = "M") => ({ status, mode, path });
-    expect(scopeRefusal([entry("src/a.ts")], protectedList, 10, produces)).toBeUndefined();
-    expect(scopeRefusal([entry("docs/a.md")], protectedList, 10, produces)).toBeUndefined();
-    expect(scopeRefusal([entry("src/a.ts")], protectedList, MAX_PATCH_BYTES + 1, produces)).toBe("patch over 1 MiB");
-    expect(scopeRefusal([], protectedList, 0, produces)).toBe("empty patch");
-    expect(scopeRefusal([entry("docs/a.md"), entry(".github/workflows/x.yml", "100644", "A")], protectedList, 10, produces)).toBe("protected path .github/workflows/x.yml");
-    expect(scopeRefusal([entry("specs/SPEC-014-export-latency.md")], [], 10, ["specs/"])).toBe("protected path specs/SPEC-014-export-latency.md");
-    expect(scopeRefusal([entry("approvers.txt")], [], 10, ["approvers.txt"])).toBe("protected path approvers.txt");
-    expect(scopeRefusal([entry("CLAUDE.md", "100644", "D")], protectedList, 10, produces)).toBe("protected path CLAUDE.md");
-    expect(scopeRefusal([entry("docs/link", "120000", "A")], protectedList, 10, produces)).toBe("file mode 120000 docs/link");
-    expect(scopeRefusal([entry("docs/sub", "160000", "A")], protectedList, 10, produces)).toBe("file mode 160000 docs/sub");
-    expect(scopeRefusal([entry("docs/old.md", "000000", "D")], protectedList, 10, produces)).toBeUndefined();
+    expect(scopeRefusal([entry("src/a.ts")], protectedList, 10, produces, TENANT)).toBeUndefined();
+    expect(scopeRefusal([entry("docs/a.md")], protectedList, 10, produces, TENANT)).toBeUndefined();
+    expect(scopeRefusal([entry("src/a.ts")], protectedList, MAX_PATCH_BYTES + 1, produces, TENANT)).toBe("patch over 1 MiB");
+    expect(scopeRefusal([], protectedList, 0, produces, TENANT)).toBe("empty patch");
+    expect(scopeRefusal([entry("docs/a.md"), entry(".github/workflows/x.yml", "100644", "A")], protectedList, 10, produces, TENANT)).toBe("protected path .github/workflows/x.yml");
+    expect(scopeRefusal([entry("specs/SPEC-014-export-latency.md")], [], 10, ["specs/"], TENANT)).toBe("protected path specs/SPEC-014-export-latency.md");
+    expect(scopeRefusal([entry("approvers.txt")], [], 10, ["approvers.txt"], TENANT)).toBe("protected path approvers.txt");
+    expect(scopeRefusal([entry("CLAUDE.md", "100644", "D")], protectedList, 10, produces, TENANT)).toBe("protected path CLAUDE.md");
+    expect(scopeRefusal([entry("docs/link", "120000", "A")], protectedList, 10, produces, TENANT)).toBe("file mode 120000 docs/link");
+    expect(scopeRefusal([entry("docs/sub", "160000", "A")], protectedList, 10, produces, TENANT)).toBe("file mode 160000 docs/sub");
+    expect(scopeRefusal([entry("docs/old.md", "000000", "D")], protectedList, 10, produces, TENANT)).toBeUndefined();
     const task = ["src/export.ts", "test/export.acceptance.test.ts"];
-    expect(scopeRefusal([entry("src/export.ts"), entry("test/export.acceptance.test.ts", "100644", "A")], protectedList, 10, task)).toBeUndefined();
-    expect(scopeRefusal([entry("src/export.ts"), entry("src/handler.ts")], protectedList, 10, task)).toBe("outside task src/handler.ts");
-    expect(scopeRefusal([entry("docs/x.md", "120000"), entry("README.md")], protectedList, 10, task)).toBe("outside task docs/x.md");
-    expect(scopeRefusal([entry("README.md")], protectedList, 10, ["README.md"])).toBe("outside scope README.md");
+    expect(scopeRefusal([entry("src/export.ts"), entry("test/export.acceptance.test.ts", "100644", "A")], protectedList, 10, task, TENANT)).toBeUndefined();
+    expect(scopeRefusal([entry("src/export.ts"), entry("src/handler.ts")], protectedList, 10, task, TENANT)).toBe("outside task src/handler.ts");
+    expect(scopeRefusal([entry("docs/x.md", "120000"), entry("README.md")], protectedList, 10, task, TENANT)).toBe("outside task docs/x.md");
+    expect(scopeRefusal([entry("README.md")], protectedList, 10, ["README.md"], TENANT)).toBe("outside scope README.md");
     expect(stagedEntries(":100644 100644 aaa bbb M\0src/a.ts\0:000000 120000 000 ccc A\0docs/l\0:100644 000000 ddd 000 D\0x.md\0")).toEqual([
       entry("src/a.ts"), entry("docs/l", "120000", "A"), entry("x.md", "100644", "D"),
     ]);
@@ -675,19 +681,19 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
 
   it("SPEC-001-R208 commits with the Task trailer, one Spec trailer per requirement of the signed task, Agent and Producer-Run, and refuses inputs it did not check", () => {
     const url = "https://github.com/PaulDuvall/who-gets-the-keys/actions/runs/42/attempts/1";
-    const message = commitMessage("TASK-T2-1", ["SPEC-014-R7", "SPEC-014-R8"], "Reject duplicate column names", url);
+    const message = commitMessage("TASK-T2-1", ["SPEC-014-R7", "SPEC-014-R8"], "Reject duplicate column names", url, IDS);
     expect(message.split("\n")[0]).toBe("Reject duplicate column names");
     expect(message.endsWith(`\n\nTask: TASK-T2-1\nSpec: SPEC-014-R7\nSpec: SPEC-014-R8\nAgent: Claude Code\nProducer-Run: ${url}\n`)).toBe(true);
-    expect(() => commitMessage("TASK-T2-1", [], "Docs only", url)).toThrow(new ProducerRefusal("task requirements"));
-    expect(() => commitMessage("TASK-T2-1", ["SPEC-014-R7\nAgent: x"], "x", url)).toThrow(new ProducerRefusal("task requirements"));
-    expect(() => commitMessage("TASK-T2-1", ["SPEC-014-R7"], "x\nSpec: SPEC-001-R1", url)).toThrow(new ProducerRefusal("input subject"));
-    expect(() => commitMessage("TASK-T2-1", ["SPEC-014-R7"], "x", "https://evil.example/actions/runs/1")).toThrow(new ProducerRefusal("run URL"));
+    expect(() => commitMessage("TASK-T2-1", [], "Docs only", url, IDS)).toThrow(new ProducerRefusal("task requirements"));
+    expect(() => commitMessage("TASK-T2-1", ["SPEC-014-R7\nAgent: x"], "x", url, IDS)).toThrow(new ProducerRefusal("task requirements"));
+    expect(() => commitMessage("TASK-T2-1", ["SPEC-014-R7"], "x\nSpec: SPEC-001-R1", url, IDS)).toThrow(new ProducerRefusal("input subject"));
+    expect(() => commitMessage("TASK-T2-1", ["SPEC-014-R7"], "x", "https://evil.example/actions/runs/1", IDS)).toThrow(new ProducerRefusal("run URL"));
     const { dir } = repoWith({ ...SPEC_FILE, "specs/protected-paths.txt": ".github/\n", "tasks/TASK-T2-1.task.md": taskFile("src/", "SPEC-014-R8, SPEC-014-R7") });
     const temp = tempDir("producer-message-");
     try {
       const env = { ...process.env, TASK: "TASK-T2-1", SUBJECT: "Reject duplicate column names", RUN_URL: url };
       const r = spawnSync(process.execPath, [producerScript, "message", join(temp, "msg")], { cwd: dir, encoding: "utf8", env });
-      expect([r.status, read(join(temp, "msg"))]).toEqual([0, commitMessage("TASK-T2-1", ["SPEC-014-R8", "SPEC-014-R7"], "Reject duplicate column names", url)]);
+      expect([r.status, read(join(temp, "msg"))]).toEqual([0, commitMessage("TASK-T2-1", ["SPEC-014-R8", "SPEC-014-R7"], "Reject duplicate column names", url, IDS)]);
       gitIn(dir, "commit", "-q", "--allow-empty", "-F", join(temp, "msg"));
       expect(gitIn(dir, "log", "-1", "--format=%(trailers:key=Spec,valueonly)%(trailers:key=Agent,valueonly)%(trailers:key=Task,valueonly)")).toBe("SPEC-014-R8\nSPEC-014-R7\nClaude Code\nTASK-T2-1\n\n");
     } finally {

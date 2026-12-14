@@ -5,9 +5,13 @@ import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
-  CheckFailure, ORDER, byteOrder, flowList, guardedIgnoringCase, inDeliveryScope, parseTask, pathEntries, plainPath, rangeBase, rangeCommits, readTask,
-  requirementIdsAt, scopeFailure, TASK_ID,
+  CheckFailure, ORDER, byteOrder, flowList, guardedIgnoringCase, inDeliveryScope, loadManifest, parseTask, pathEntries, plainPath, rangeBase, rangeCommits, readTask,
+  requirementIdsAt, reservedPaths, scopeFailure, TASK_ID,
 } from "../scripts/checks.ts";
+
+// This repository's manifest: the tasks below are judged by its specs directory, ID pattern and edit scope (SPEC-001-R241).
+const TENANT = loadManifest();
+const RESERVED = reservedPaths(TENANT);
 
 const CHECKS = join(process.cwd(), "scripts/checks.ts");
 // Tests that run git and node in a temporary repository get more than vitest's default 5 s.
@@ -17,7 +21,7 @@ const PROTECTED_LIST = [".github/", "scripts/checks.ts", "scripts/ci/", "video/n
 const task = (front: string, body = "Do it.\n") => `---\n${front}\n---\n${body}`;
 const failure = (text: string, list: readonly string[] = PROTECTED_LIST): string | undefined => {
   try {
-    parseTask("TASK-1", text, list);
+    parseTask("TASK-1", text, list, TENANT);
     return undefined;
   } catch (err) {
     if (err instanceof CheckFailure && err.check === "task") return err.id;
@@ -53,6 +57,7 @@ function tempRepo() {
     "specs/SPEC-014-x.md": "| ID | Requirement |\n|---|---|\n| SPEC-014-R1 | one |\n| SPEC-014-R2 | two |\n",
     "specs/sub/SPEC-099-y.md": "| SPEC-099-R1 | nested |\n",
     "specs/protected-paths.txt": "# list\n.github/\nscripts/checks.ts\n",
+    "tenant.json": readFileSync("tenant.json", "utf8"),
     "tasks/TASK-T.task.md": task("requirements: [SPEC-014-R1]\nproduces: [src/a.ts, test/]"),
     "src/a.ts": "export const a = 1;\n",
     "approvers.txt": "\n",
@@ -68,10 +73,10 @@ function tempRepo() {
 
 describe("SPEC-001 task files and scope (Tracer 2, T3a)", () => {
   it("SPEC-001-R64 parses the example task file: two flow-list keys and a body", () => {
-    expect(parseTask("TASK-1", EXAMPLE, PROTECTED_LIST)).toEqual({
+    expect(parseTask("TASK-1", EXAMPLE, PROTECTED_LIST, TENANT)).toEqual({
       id: "TASK-1", requirements: ["SPEC-014-R7"], produces: ["src/export.ts", "test/export.acceptance.test.ts"], body: "Add R7.\n",
     });
-    expect(parseTask("TASK-1", task("produces: [src/, docs/notes/x.md]\nrequirements: [SPEC-014-R7, SPEC-001-R64]")).produces).toEqual(["src/", "docs/notes/x.md"]);
+    expect(parseTask("TASK-1", task("produces: [src/, docs/notes/x.md]\nrequirements: [SPEC-014-R7, SPEC-001-R64]"), [], TENANT).produces).toEqual(["src/", "docs/notes/x.md"]);
     expect(TASK_ID.source).toBe("^TASK-[A-Z0-9-]{1,32}$");
     expect([flowList("[a, b]"), flowList("[a,b]"), flowList("[]"), flowList("[a, ]"), flowList("a, b"), flowList("['a']"), flowList("[a b]"), flowList("[[a]]"), flowList("[a] # x")])
       .toEqual([["a", "b"], ["a", "b"], undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
@@ -98,7 +103,7 @@ describe("SPEC-001 task files and scope (Tracer 2, T3a)", () => {
 
   it("SPEC-001-R64 fails a missing, repeated or malformed requirements list as invalid requirements, judged before produces", () => {
     const sixteen = Array.from({ length: 16 }, (_, i) => `SPEC-014-R${i + 1}`);
-    expect(parseTask("TASK-1", task(`requirements: [${sixteen.join(", ")}]\nproduces: [src/a.ts]`)).requirements).toHaveLength(16);
+    expect(parseTask("TASK-1", task(`requirements: [${sixteen.join(", ")}]\nproduces: [src/a.ts]`), [], TENANT).requirements).toHaveLength(16);
     const cases = [
       "produces: [src/a.ts]", "requirements: []\nproduces: [src/a.ts]", `requirements: [${sixteen.join(", ")}, SPEC-014-R17]\nproduces: [src/a.ts]`,
       "requirements: [SPEC-014-R7, SPEC-014-R7]\nproduces: [src/a.ts]", "requirements: [R7]\nproduces: [src/a.ts]", "requirements: ['SPEC-014-R7']\nproduces: [src/a.ts]",
@@ -128,7 +133,8 @@ describe("SPEC-001 task files and scope (Tracer 2, T3a)", () => {
   it("SPEC-001-R64 fails a produces entry outside the producer's scope: not under src/, test/ or docs/, a dot-file segment, or not traceability.md", () => {
     const outside = [".npmrc", ".gitattributes", "scripts/receipt.ts", "video/kit.ts", "README.md", "specs", "src", "docs/.npmrc", "test/.hidden/", "srcx/a.ts", "traceability.md.bak"];
     for (const entry of outside) expect([entry, failure(task(`requirements: [SPEC-014-R7]\nproduces: [${entry}]`), [])]).toEqual([entry, "TASK-1 invalid produces"]);
-    expect([inDeliveryScope("src/"), inDeliveryScope("docs/a.md"), inDeliveryScope("traceability.md"), inDeliveryScope("src"), inDeliveryScope("docs//a")]).toEqual([true, true, true, false, false]);
+    const scope = TENANT.edit_scope;
+    expect([inDeliveryScope("src/", scope), inDeliveryScope("docs/a.md", scope), inDeliveryScope("traceability.md", scope), inDeliveryScope("src", scope), inDeliveryScope("docs//a", scope)]).toEqual([true, true, true, false, false]);
   });
 
   it("SPEC-001-R64 compares produces entries with reserved and protected paths without regard to letter case", () => {
@@ -140,12 +146,12 @@ describe("SPEC-001 task files and scope (Tracer 2, T3a)", () => {
   it("SPEC-001-R64 fails a body of white space only as empty body", () => {
     for (const body of ["", "\n", "  \n\t\n"]) expect(failure(task("requirements: [SPEC-014-R7]\nproduces: [src/a.ts]", body))).toBe("TASK-1 empty body");
     expect(failure("---\nrequirements: [SPEC-014-R7]\nproduces: [src/a.ts]\n---")).toBe("TASK-1 empty body");
-    expect(parseTask("TASK-1", task("requirements: [SPEC-014-R7]\nproduces: [src/a.ts]", "Line one.\n---\nLine two.\n")).body).toBe("Line one.\n---\nLine two.\n");
+    expect(parseTask("TASK-1", task("requirements: [SPEC-014-R7]\nproduces: [src/a.ts]", "Line one.\n---\nLine two.\n"), [], TENANT).body).toBe("Line one.\n---\nLine two.\n");
   });
 
   it("SPEC-001-R64 fails a body over 8,000 bytes, counted in UTF-8, as body over 8000 bytes", () => {
     const front = "requirements: [SPEC-014-R7]\nproduces: [src/a.ts]";
-    expect(parseTask("TASK-1", task(front, `${"x".repeat(7999)}\n`)).body).toHaveLength(8000);
+    expect(parseTask("TASK-1", task(front, `${"x".repeat(7999)}\n`), [], TENANT).body).toHaveLength(8000);
     expect(failure(task(front, `${"x".repeat(8000)}\n`))).toBe("TASK-1 body over 8000 bytes");
     expect(failure(task(front, `${"\u00e9".repeat(4000)}\n`))).toBe("TASK-1 body over 8000 bytes");
     expect(failure(task(front, " ".repeat(9000)))).toBe("TASK-1 empty body");
@@ -169,7 +175,7 @@ describe("SPEC-001 task files and scope (Tracer 2, T3a)", () => {
     }, SLOW);
 
     it("SPEC-001-R65 fails a task that cites a requirement no file under specs/ defines at the base, naming the first in file order", () => {
-      expect([...requirementIdsAt(repo.base, repo.dir)].sort()).toEqual(["SPEC-014-R1", "SPEC-014-R2", "SPEC-099-R1"]);
+      expect([...requirementIdsAt(repo.base, repo.dir, TENANT)].sort()).toEqual(["SPEC-014-R1", "SPEC-014-R2", "SPEC-099-R1"]);
       repo.fresh();
       const at = repo.commit("tasks", {
         "tasks/TASK-U.task.md": task("requirements: [SPEC-014-R2, SPEC-014-R9, SPEC-014-R8]\nproduces: [src/a.ts]"),
@@ -269,20 +275,20 @@ describe("SPEC-001 task files and scope (Tracer 2, T3a)", () => {
       repo.git("update-index", "--add", "--cacheinfo", `100644,${blob},docs/a\n::warning::x`);
       repo.commit("control\n\nTask: TASK-T", {}, false);
       expect(repo.run("scope")).toEqual([1, 'CHECK scope FAILED: "docs/a\\n::warning::x"\n']);
-      expect(scopeFailure([{ path: "src/a.ts", mode: "100755" }, { path: "test/x", mode: "120000" }], ["src/a.ts", "test/"], [])).toBe("test/x mode 120000");
-      expect(scopeFailure([{ path: "test/x", mode: "120000" }, { path: "src/b.ts", mode: "100644" }], ["src/a.ts", "test/"], [])).toBe("src/b.ts");
-      expect(scopeFailure([{ path: "test/x", mode: "000000" }, { path: "src/a.ts", mode: "100644" }], ["src/a.ts", "test/"], [])).toBeUndefined();
-      expect(scopeFailure([{ path: "src/\u{1F600}.ts", mode: "100644" }, { path: "src/\uFF5E.ts", mode: "100644" }], ["test/"], [])).toBe("src/\uFF5E.ts");
+      expect(scopeFailure([{ path: "src/a.ts", mode: "100755" }, { path: "test/x", mode: "120000" }], ["src/a.ts", "test/"], [], RESERVED)).toBe("test/x mode 120000");
+      expect(scopeFailure([{ path: "test/x", mode: "120000" }, { path: "src/b.ts", mode: "100644" }], ["src/a.ts", "test/"], [], RESERVED)).toBe("src/b.ts");
+      expect(scopeFailure([{ path: "test/x", mode: "000000" }, { path: "src/a.ts", mode: "100644" }], ["src/a.ts", "test/"], [], RESERVED)).toBeUndefined();
+      expect(scopeFailure([{ path: "src/\u{1F600}.ts", mode: "100644" }, { path: "src/\uFF5E.ts", mode: "100644" }], ["test/"], [], RESERVED)).toBe("src/\uFF5E.ts");
     }, SLOW);
 
     it("SPEC-001-R67 fails a reserved or protected path whatever its letter case, as a case-insensitive checkout would write it", () => {
       const file = (path: string) => ({ path, mode: "100644" });
-      expect(scopeFailure([file("TASKS/x.task.md")], ["TASKS/"], [])).toBe("TASKS/x.task.md");
-      expect(scopeFailure([file("Specs/SPEC-014-x.md")], ["Specs/"], [])).toBe("Specs/SPEC-014-x.md");
-      expect(scopeFailure([file("Approvers.TXT")], ["Approvers.TXT"], [])).toBe("Approvers.TXT");
-      expect(scopeFailure([file("docs/A.md")], ["docs/"], ["DOCS/a.md"])).toBe("docs/A.md");
-      expect(scopeFailure([file("docs/b.md")], ["docs/"], ["DOCS/a.md"])).toBeUndefined();
-      expect([guardedIgnoringCase(".GitHub/workflows/x.yml", [".github/"]), guardedIgnoringCase("src/a.ts", [".github/"])]).toEqual([".github/", undefined]);
+      expect(scopeFailure([file("TASKS/x.task.md")], ["TASKS/"], [], RESERVED)).toBe("TASKS/x.task.md");
+      expect(scopeFailure([file("Specs/SPEC-014-x.md")], ["Specs/"], [], RESERVED)).toBe("Specs/SPEC-014-x.md");
+      expect(scopeFailure([file("Approvers.TXT")], ["Approvers.TXT"], [], RESERVED)).toBe("Approvers.TXT");
+      expect(scopeFailure([file("docs/A.md")], ["docs/"], ["DOCS/a.md"], RESERVED)).toBe("docs/A.md");
+      expect(scopeFailure([file("docs/b.md")], ["docs/"], ["DOCS/a.md"], RESERVED)).toBeUndefined();
+      expect([guardedIgnoringCase(".GitHub/workflows/x.yml", [".github/"], RESERVED), guardedIgnoringCase("src/a.ts", [".github/"], RESERVED)]).toEqual([".github/", undefined]);
       // Through the index alone, so a case-insensitive file system cannot fold TASKS/ into the existing tasks/.
       repo.fresh();
       const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo.dir, input: "x\n", encoding: "utf8" }).trim();
@@ -292,7 +298,7 @@ describe("SPEC-001 task files and scope (Tracer 2, T3a)", () => {
     }, SLOW);
   });
 
-  it("SPEC-001-R68 runs the task and then the scope check as the checks job's last steps, after node scripts/checks.ts, outside the ordered fifteen", () => {
+  it("SPEC-001-R68 runs the task and then the scope check as the checks job's last steps, after node scripts/checks.ts, outside the ordered sixteen", () => {
     interface Step { name?: string; run?: string; if?: string; uses?: string; with?: Record<string, unknown> }
     const pipeline = parse(readFileSync(".github/workflows/pipeline.yml", "utf8")) as { jobs: Record<string, { if?: string; steps: Step[] }> };
     const steps = pipeline.jobs["checks"]?.steps ?? [];

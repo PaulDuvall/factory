@@ -174,7 +174,8 @@ describe("SPEC-001-R12 approver signatures come from a security key, with a touc
     it("SPEC-001-R12 accepts a touch-only or touch-and-PIN signature, and ssh-keygen alone accepts one without a touch", () => {
       mkdirSync(repo);
       git("init", "-q", "-b", "main");
-      const both = commit({ "approvers.txt": approvers }, "add approver", TOUCH | PIN);
+      // The check reads the specs directory, approvers file and protected-path file from the manifest (SPEC-001-R241).
+      const both = commit({ "approvers.txt": approvers, "tenant.json": readFileSync("tenant.json", "utf8") }, "add approver", TOUCH | PIN);
       expect(verifySigned(both, approvers, repo)).toBe(true);
       expect(commitSignature(git("cat-file", "commit", both))).toMatch(/^-----BEGIN SSH SIGNATURE-----\n/);
       expect(lacksRequiredFlags(sshSignature(commitSignature(git("cat-file", "commit", both)) ?? ""))).toBe(false);

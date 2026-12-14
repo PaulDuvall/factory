@@ -27,6 +27,8 @@ function runSca(files: Record<string, string>, summaryPath?: string) {
   dirs.push(dir);
   mkdirSync(join(dir, "specs"));
   mkdirSync(join(dir, "bin"));
+  // The check reads the exceptions file's path from the manifest (SPEC-001-R241).
+  writeFileSync(join(dir, "tenant.json"), readFileSync("tenant.json", "utf8"));
   for (const [name, text] of Object.entries(files)) {
     if (text === "<directory>") mkdirSync(join(dir, name));
     else writeFileSync(join(dir, name), text);

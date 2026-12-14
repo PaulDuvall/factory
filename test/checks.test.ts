@@ -11,14 +11,16 @@ import {
   COMMANDS, CheckFailure, ORDER, SIGNATURES_BASELINE, allowedNames, approversFor, belowBaseline, attestationArgs, changedFiles, dependencyNames, destructiveChanges, exportsOf, failedTestFiles,
   guardedBy, jobBlock, lockfilePaths, lowered, protectedPaths, pipelineCacheFinding, pipelineNpmFinding, mutationId, names, requirementIds, sha256, signatureId, slideNumbers, snapshotBody, topAdvisory, verifySigned,
   RECEIPT_LIMIT, RECEIPT_TYPES, pinArgs, receiptLines, receiptPin, receiptRecord, verifiedStatement,
-  deployTipId,
+  deployTipId, loadManifest,
 } from "../scripts/checks.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
+// This repository's manifest, the tenant the checks run for (SPEC-001-R241).
+const TENANT = loadManifest();
 
 describe("SPEC-001 checks", () => {
-  it("SPEC-001-R1 runs the fifteen checks in order and prints one stable failure line", () => {
-    expect(ORDER).toEqual(["secrets", "allowlist", "workflows", "install", "lint", "typecheck", "iac", "sast", "sca", "trace", "ratchet", "signatures", "slides", "test", "mutation"]);
+  it("SPEC-001-R1 runs the sixteen checks in order, the manifest check first, and prints one stable failure line", () => {
+    expect(ORDER).toEqual(["manifest", "secrets", "allowlist", "workflows", "install", "lint", "typecheck", "iac", "sast", "sca", "trace", "ratchet", "signatures", "slides", "test", "mutation"]);
     expect(new CheckFailure("lint", "vitest/expect-expect").message).toBe("CHECK lint FAILED: vitest/expect-expect");
   });
 
@@ -94,14 +96,14 @@ describe("SPEC-001 checks", () => {
       // npm skips an empty npm_config_ variable, and NPM_CONFIG_USERCONFIG replaces only ~/.npmrc, not the project's.
       expect(run(["npm", "run", "probe"], { npm_config_node_options: "", NPM_CONFIG_USERCONFIG: "/dev/null" })).toEqual(hijacked);
       expect(run(["node", "probe.mjs"])).toEqual({ status: 1, loaded: false });
-      expect(run([...COMMANDS.install])).toEqual({ status: 0, loaded: false });
+      expect(run([...(TENANT.checks.install?.run ?? [])])).toEqual({ status: 0, loaded: false });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
 
   it("SPEC-001-R5 installs from a lockfile that matches package.json", () => {
-    expect(COMMANDS.install).toEqual(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
+    expect(TENANT.checks.install?.run).toEqual(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
     const pkg = JSON.parse(read("package.json")) as { devDependencies: Record<string, string> };
     const lock = JSON.parse(read("package-lock.json")) as { packages: Record<string, { devDependencies?: Record<string, string> }> };
     expect(lock.packages[""]?.devDependencies).toEqual(pkg.devDependencies);
@@ -133,11 +135,11 @@ describe("SPEC-001 checks", () => {
   });
 
   it("SPEC-001-R11 reads requirement IDs, matches IDs exactly and finds untagged exports", () => {
-    expect(requirementIds("| SPEC-014-R1 | x |\n| SPEC-014-AC1 | y |\ntext SPEC-014-R9\n| SPEC-001-R12 | z |")).toEqual(["SPEC-014-R1", "SPEC-001-R12"]);
+    expect(requirementIds("| SPEC-014-R1 | x |\n| SPEC-014-AC1 | y |\ntext SPEC-014-R9\n| SPEC-001-R12 | z |", TENANT.specs.id)).toEqual(["SPEC-014-R1", "SPEC-001-R12"]);
     expect(names("covers SPEC-001-R12 only", "SPEC-001-R1")).toBe(false);
     expect(names("SPEC-001-R12 and SPEC-001-R1.", "SPEC-001-R1")).toBe(true);
     const src = "/**\n * Doc.\n * @requirement SPEC-014-R1\n */\nexport function tagged() {}\n\nexport const bare = 1;\n";
-    expect(exportsOf(src)).toEqual([{ name: "tagged", tags: ["SPEC-014-R1"] }, { name: "bare", tags: [] }]);
+    expect(exportsOf(src, TENANT.specs.id)).toEqual([{ name: "tagged", tags: ["SPEC-014-R1"] }, { name: "bare", tags: [] }]);
   });
 
   describe("SPEC-001-R12 signatures", () => {
@@ -146,11 +148,11 @@ describe("SPEC-001 checks", () => {
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8" });
 
     it("SPEC-001-R12 names the most specific unsigned path", () => {
-      expect(signatureId(["specs/source-of-record/slides.txt", "specs/a.md"])).toBe("unsigned change to specs/source-of-record/slides.txt");
-      expect(signatureId(["specs/SPEC-014-export-latency.md"])).toBe("unsigned change to specs/");
-      expect(signatureId(["approvers.txt"])).toBe("unsigned change to approvers.txt");
-      expect(signatureId([".github/workflows/pipeline.yml"], [".github/", "scripts/checks.ts"])).toBe("unsigned change to .github/");
-      expect(signatureId(["src/x.ts", "scripts/checks.ts"], [".github/", "scripts/checks.ts"])).toBe("unsigned change to scripts/checks.ts");
+      expect(signatureId(["specs/source-of-record/slides.txt", "specs/a.md"], [], TENANT)).toBe("unsigned change to specs/source-of-record/slides.txt");
+      expect(signatureId(["specs/SPEC-014-export-latency.md"], [], TENANT)).toBe("unsigned change to specs/");
+      expect(signatureId(["approvers.txt"], [], TENANT)).toBe("unsigned change to approvers.txt");
+      expect(signatureId([".github/workflows/pipeline.yml"], [".github/", "scripts/checks.ts"], TENANT)).toBe("unsigned change to .github/");
+      expect(signatureId(["src/x.ts", "scripts/checks.ts"], [".github/", "scripts/checks.ts"], TENANT)).toBe("unsigned change to scripts/checks.ts");
     });
 
     it("SPEC-001-R12 reads the protected-path list and matches directories by prefix and files exactly", () => {
@@ -240,6 +242,9 @@ describe("SPEC-001 checks", () => {
     beforeAll(() => {
       mkdirSync(repo);
       git("init", "-q", "-b", "main");
+      // Untracked: the check reads HEAD's approvers file through the working tree's manifest, and judges each commit below
+      // by its parent's, which holds none, so by the pre-manifest names (SPEC-001-R241). The commits below stay the only history.
+      writeFileSync(join(repo, "tenant.json"), read("tenant.json"));
       a = commit("approvers.txt", "t@example.com sk-ssh-ed25519@openssh.com AAAA\n");
       b = commit("specs/a.md", "b");
       c = commit("specs/a.md", "c");

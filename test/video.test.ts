@@ -150,7 +150,7 @@ describe("SPEC-002 walkthrough video", () => {
     expect(() => buildTour(input({ explain: { ...explain, checks: {} } }))).toThrow(/no plain words for check lint/);
     const order = /const ORDER = \[([^\]]+)\]/.exec(build)?.[1]?.match(/"([a-z]+)"/g)?.map((c) => c.slice(1, -1)) ?? [];
     const scenarios = (parse(read("scenarios/scenarios.yaml")) as { scenarios: { id: string; check: string }[] }).scenarios;
-    expect(order).toHaveLength(15);
+    expect(order).toHaveLength(16);
     expect([...order, ...scenarios.map((x) => x.check)].filter((c) => !explain.checks[c]?.name)).toEqual([]);
     expect(scenarios.filter((x) => !/^[A-Z].*\.$/.test(explain.scenarios[x.id] ?? "")).map((x) => x.id)).toEqual([]);
   });

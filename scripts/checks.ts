@@ -1,7 +1,8 @@
-// Check dispatcher (SPEC-001-R1 to R18, R190, R215, R233 and R234), and the task and scope checks (R64 to R68), which run
-// outside ORDER.
+// Check dispatcher (SPEC-001-R1 to R18, R190, R215, R233, R234 and R239 to R241), and the task and scope checks (R64 to
+// R68), which run outside ORDER.
 // Usage: node scripts/checks.ts [check [args] | practices-md]; node scripts/checks.ts task|scope [<base commit>]
-// No check imports a package before the install check has run, so the first three need only Node.js built-ins.
+// No check imports a package before the install check has run, so the first four need only Node.js built-ins. The
+// tenant's facts come from tenant.json, which Node.js's own JSON parser reads, so every check can read it.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const ORDER = [
-  "secrets", "allowlist", "workflows", "install", "lint", "typecheck", "iac",
+  "manifest", "secrets", "allowlist", "workflows", "install", "lint", "typecheck", "iac",
   "sast", "sca", "trace", "ratchet", "signatures", "slides", "test", "mutation",
 ] as const;
 
@@ -91,8 +92,67 @@ export function pipelineNpmFinding(pipeline: string): boolean {
       tool !== "npm" || !/^\s+ci(?:\s+--(?:ignore-scripts|no-audit|no-fund))+\s*$/.test(rest) || !/\s--ignore-scripts(?:\s|$)/.test(rest)));
 }
 
-export function requirementIds(specText: string): string[] {
-  return [...specText.matchAll(/^\| (SPEC-\d{3}-R\d+) \|/gm)].map((m) => m[1] ?? "");
+// ---------- requirement ID patterns (SPEC-001-R239) ----------
+// A manifest's specs.id is one or more alternatives separated by "|". Each is a sequence of literal letters, digits,
+// "-", "_" and ".", and "\d" (one digit), "\d{n}" (n digits) or "\d+" (one or more). "\d+" is never followed by a
+// digit or another "\d", so it takes every digit it can and matching never backtracks. The checks match IDs by hand,
+// so no regular expression is ever built from a manifest.
+type IdToken = string | { min: number; more: boolean };
+
+function idAlternative(text: string): IdToken[] | undefined {
+  const tokens: IdToken[] = [];
+  for (let i = 0; i < text.length; ) {
+    const prev = tokens.at(-1);
+    const afterMore = typeof prev === "object" && prev.more;
+    if (text.startsWith("\\d", i)) {
+      const count = /^\{([1-9]\d?)\}/.exec(text.slice(i + 2));
+      const more = !count && text.charAt(i + 2) === "+";
+      if (afterMore) return undefined;
+      tokens.push({ min: count ? Number(count[1]) : 1, more });
+      i += 2 + (count ? count[0].length : more ? 1 : 0);
+    } else {
+      const c = text.charAt(i);
+      if (!/^[A-Za-z0-9._-]$/.test(c) || (afterMore && /\d/.test(c))) return undefined;
+      tokens.push(c);
+      i += 1;
+    }
+  }
+  return tokens.length > 0 ? tokens : undefined;
+}
+
+/** The alternatives of a requirement ID pattern, or undefined when it breaks the rules above. @requirement SPEC-001-R239 */
+export function idPattern(pattern: string): IdToken[][] | undefined {
+  const alternatives = pattern.split("|").map(idAlternative);
+  return alternatives.every((a) => a !== undefined) ? (alternatives as IdToken[][]) : undefined;
+}
+
+// The end of one alternative matched at `at` in `text`, or -1.
+function idEnd(text: string, at: number, tokens: readonly IdToken[]): number {
+  let i = at;
+  for (const t of tokens) {
+    if (typeof t === "string") {
+      if (text.charAt(i) !== t) return -1;
+      i += 1;
+      continue;
+    }
+    let n = 0;
+    while (/^\d$/.test(text.charAt(i + n)) && (t.more || n < t.min)) n += 1;
+    if (n < t.min) return -1;
+    i += n;
+  }
+  return i;
+}
+
+// The end of the first alternative that matches at `at`, as a regular expression's alternation takes it, or -1.
+const idPrefixEnd = (text: string, at: number, pattern: string): number =>
+  (idPattern(pattern) ?? []).map((a) => idEnd(text, at, a)).find((end) => end >= 0) ?? -1;
+
+/** Whether `id` is one whole requirement ID of `pattern`. @requirement SPEC-001-R239 */
+export const isIdOf = (id: string, pattern: string): boolean => (idPattern(pattern) ?? []).some((a) => idEnd(id, 0, a) === id.length);
+
+/** The requirement IDs a spec defines, one per table row "| <ID> |", where `id` is the manifest's specs.id. */
+export function requirementIds(specText: string, id: string): string[] {
+  return [...specText.matchAll(/^\| ([^|\s]+) \|/gm)].map((m) => m[1] ?? "").filter((cell) => isIdOf(cell, id));
 }
 
 export function names(text: string, id: string): boolean {
@@ -104,7 +164,7 @@ export function names(text: string, id: string): boolean {
 
 export interface ExportInfo { name: string; tags: string[] }
 
-export function exportsOf(source: string): ExportInfo[] {
+export function exportsOf(source: string, id: string): ExportInfo[] {
   const lines = source.split("\n");
   const out: ExportInfo[] = [];
   lines.forEach((line, i) => {
@@ -116,7 +176,12 @@ export function exportsOf(source: string): ExportInfo[] {
       while (j >= 0 && !(lines[j] ?? "").includes("/**")) doc.unshift(lines[j--] ?? "");
       doc.unshift(lines[j] ?? "");
     }
-    const tags = [...doc.join("\n").matchAll(/@requirement\s+(SPEC-\d{3}-R\d+)/g)].map((t) => t[1] ?? "");
+    const text = doc.join("\n");
+    const tags = [...text.matchAll(/@requirement\s+/g)].flatMap((t) => {
+      const at = t.index + t[0].length;
+      const end = idPrefixEnd(text, at, id);
+      return end > at ? [text.slice(at, end)] : [];
+    });
     out.push({ name: m[1] ?? "", tags });
   });
   return out;
@@ -142,10 +207,8 @@ export function snapshotBody(snapshot: string): string {
 
 export const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
-// Paths listed in specs/protected-paths.txt need an approver's signature too (SPEC-001-R12).
+// Paths listed in the manifest's protected-path file need an approver's signature too (SPEC-001-R12, R241).
 // A listed path ending in "/" covers everything under it; any other entry is one file.
-export const PROTECTED = "specs/protected-paths.txt";
-
 export function protectedPaths(text: string): string[] {
   return text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && !l.startsWith("#"));
 }
@@ -153,18 +216,22 @@ export function protectedPaths(text: string): string[] {
 export const guardedBy = (file: string, paths: readonly string[]): string | undefined =>
   paths.find((p) => (p.endsWith("/") ? file.startsWith(p) : file === p));
 
-export function signatureId(files: readonly string[], paths: readonly string[] = []): string {
-  if (files.includes("specs/source-of-record/slides.txt")) return "unsigned change to specs/source-of-record/slides.txt";
-  if (files.some((f) => f.startsWith("specs/"))) return "unsigned change to specs/";
-  if (files.includes("approvers.txt")) return "unsigned change to approvers.txt";
+// The slide snapshot is this repository's own, not a tenant's (SPEC-001-R13).
+const SLIDES = "specs/source-of-record/slides.txt";
+
+/** The signatures failure identifier for an unsigned commit's files (SPEC-001-R12), with the manifest's specs directory and approvers file. */
+export function signatureId(files: readonly string[], paths: readonly string[], tenant: Pick<Manifest, "specs" | "approvers">): string {
+  if (files.includes(SLIDES)) return `unsigned change to ${SLIDES}`;
+  if (files.some((f) => f.startsWith(tenant.specs.dir))) return `unsigned change to ${tenant.specs.dir}`;
+  if (files.includes(tenant.approvers)) return `unsigned change to ${tenant.approvers}`;
   const guard = files.map((f) => guardedBy(f, paths)).find((p) => p !== undefined);
-  return `unsigned change to ${guard ?? "approvers.txt"}`;
+  return `unsigned change to ${guard ?? tenant.approvers}`;
 }
 
+// The universal checks' own commands (SPEC-001-R2, R4, R9, R10). The tenant checks' commands are in the manifest.
 export const COMMANDS = {
   secrets: ["gitleaks", "dir", ".", "--config", ".gitleaks.toml", "--no-banner", "--redact", "--report-format", "json"],
   workflows: ["zizmor", "--offline", "--format", "json", "--no-progress", ".github/workflows"],
-  install: ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
   sast: ["semgrep", "scan", "--config", "p/default", "--error", "--metrics=off", "--json", "--quiet"],
   sca: ["osv-scanner", "scan", "source", "--format", "json"],
 } as const;
@@ -529,12 +596,10 @@ export const TASK_KEYS = ["requirements", "produces"] as const;
 export const MAX_TASK_ENTRIES = 16;
 // The body is the producer's prompt, passed to claude -p as one argument; 8,000 bytes keeps it far below the argument limit.
 export const MAX_TASK_BODY_BYTES = 8000;
-// Paths no task may produce and no task's commit may touch, besides those specs/protected-paths.txt lists (SPEC-001-R64, R67).
-// Compared without regard to letter case, as a case-insensitive checkout on macOS would treat them.
-export const RESERVED_PATHS: readonly string[] = ["specs/", "tasks/", "approvers.txt"];
-// The runner producer's scope (SPEC-001-R208), shared with scripts/ci/producer.ts: the only places a task may produce.
-export const SCOPE_DIRS = ["src/", "test/", "docs/"] as const;
-export const SCOPE_FILES = ["traceability.md"] as const;
+// Paths no task may produce and no task's commit may touch, besides those the protected-path file lists (SPEC-001-R64,
+// R67, R241): the manifest's specs directory and approvers file, and tasks/. Compared without regard to letter case, as
+// a case-insensitive checkout on macOS would treat them.
+export const reservedPaths = (tenant: Pick<Manifest, "specs" | "approvers">): string[] => [tenant.specs.dir, "tasks/", tenant.approvers];
 
 export interface Task { id: string; requirements: string[]; produces: string[]; body: string }
 export interface RangeCommit { sha: string; parent: string | undefined; tasks: string[]; specs: string[] }
@@ -624,32 +689,239 @@ export function flowList(value: string): string[] | undefined {
 export const plainPath = (path: string): boolean =>
   /^(?!-)[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*\/?$/.test(path) && !path.split("/").some((s) => s === "." || s === "..");
 
-// True when either entry covers the other, the same file or a path under a directory entry, ignoring letter case.
+// True when either entry covers the other, ignoring letter case and a trailing "/": the same path, or one under the
+// other. An entry with no trailing "/" that names a directory, such as "specs" for "specs/", overlaps it too.
 const overlaps = (a: string, b: string): boolean => {
-  const [x, y] = [a.toLowerCase(), b.toLowerCase()];
-  return guardedBy(x, [y]) !== undefined || guardedBy(y, [x]) !== undefined;
+  const [x = "", y = ""] = [a, b].map((p) => p.toLowerCase().replace(/\/$/, ""));
+  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 };
 
 /** The reserved or protected entry that guards `path`, ignoring letter case, if any (SPEC-001-R67). @requirement SPEC-001-R67 */
-export const guardedIgnoringCase = (path: string, protectedList: readonly string[]): string | undefined =>
-  [...RESERVED_PATHS, ...protectedList].find((p) => guardedBy(path.toLowerCase(), [p.toLowerCase()]) !== undefined);
+export const guardedIgnoringCase = (path: string, protectedList: readonly string[], reserved: readonly string[]): string | undefined =>
+  [...reserved, ...protectedList].find((p) => guardedBy(path.toLowerCase(), [p.toLowerCase()]) !== undefined);
 
 /**
- * True for a path or directory entry inside the producer's scope (SPEC-001-R208): under src/, test/ or docs/ with no
- * segment that is empty or starts with ".", or traceability.md. A trailing "/" marks a directory entry. @requirement SPEC-001-R64
+ * True for a path or directory entry inside the manifest's edit scope, which is the producer's scope (SPEC-001-R208,
+ * R241), with no segment that is empty or starts with ".". A trailing "/" marks a directory entry. @requirement SPEC-001-R64
  */
-export function inDeliveryScope(entry: string): boolean {
+export function inDeliveryScope(entry: string, editScope: readonly string[]): boolean {
   const path = entry.endsWith("/") ? entry.slice(0, -1) : entry;
   if (path.split("/").some((s) => s === "" || s.startsWith("."))) return false;
-  return SCOPE_DIRS.some((dir) => entry.startsWith(dir)) || (SCOPE_FILES as readonly string[]).includes(entry);
+  return guardedBy(entry, editScope) !== undefined;
+}
+
+// ---------- the tenant's manifest and the factory's floors (SPEC-001-R239 to R241) ----------
+
+/** The tenant's manifest and the factory's floors, at the repository root. @requirement SPEC-001-R239 */
+export const MANIFEST = "tenant.json";
+export const FLOORS = "floors.json";
+
+/** The tenant checks the factory runs from the manifest, and the one way it reads each one's output. @requirement SPEC-001-R239 */
+export const CHECK_FORMATS = { install: undefined, lint: "eslint-json", typecheck: "tsc", test: "vitest-json", mutation: "stryker" } as const;
+export type TenantCheck = keyof typeof CHECK_FORMATS;
+const TENANT_CHECKS = Object.keys(CHECK_FORMATS) as TenantCheck[];
+
+export interface Manifest {
+  specs: { dir: string; id: string };
+  trace: { adapter: "trailers-and-tags"; trailer_paths: string[]; tagged_exports: string[] } | { adapter: "test-titles" };
+  edit_scope: string[];
+  protected_paths: string;
+  approvers: string;
+  allowlist: string;
+  sca_exceptions: string;
+  checks: Partial<Record<TenantCheck, { run: string[] }>>;
+  thresholds: { mutation_break: number };
+  iac: string[];
+}
+
+export interface Floors { tenant_checks: TenantCheck[]; mutation_break: number; protected_paths: string[] }
+
+type Fields = Record<string, unknown>;
+const isObject = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
+// The first key of `o` that is not one of `keys`.
+const stray = (o: Fields, keys: readonly string[]): string | undefined => Object.keys(o).find((k) => !keys.includes(k));
+const isDir = (v: unknown): v is string => typeof v === "string" && plainPath(v) && v.endsWith("/");
+const isFile = (v: unknown): v is string => typeof v === "string" && plainPath(v) && !v.endsWith("/");
+const isList = (v: unknown, each: (e: unknown) => boolean, min = 1): v is string[] =>
+  Array.isArray(v) && v.length >= min && v.every(each) && new Set(v).size === v.length;
+const isPercent = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100;
+const json = (text: string | undefined): unknown => {
+  try {
+    return text === undefined ? undefined : (JSON.parse(text) as unknown);
+  } catch {
+    return undefined;
+  }
+};
+
+const isIdPattern = (v: unknown): v is string => typeof v === "string" && idPattern(v) !== undefined;
+
+/** Tests one whole requirement ID of the manifest's pattern. @requirement SPEC-001-R241 */
+export interface IdMatcher { test(id: string): boolean }
+/** @requirement SPEC-001-R241 */
+export const idMatcher = (tenant: Pick<Manifest, "specs">): IdMatcher => ({ test: (id) => isIdOf(id, tenant.specs.id) });
+
+/**
+ * The manifest's fields after their rules (SPEC-001-R239), or the name of the first field, in schema order, that is
+ * missing, malformed or not in the schema. `build` and `deploy` are checked here and read by later backlog items.
+ * @requirement SPEC-001-R239
+ */
+export function manifestFields(value: unknown): Manifest | string {
+  if (!isObject(value)) return "unreadable";
+  const keys = ["version", "specs", "trace", "edit_scope", "protected_paths", "approvers", "allowlist", "sca_exceptions", "checks", "thresholds", "iac", "build", "deploy"];
+  const extra = stray(value, keys);
+  if (extra !== undefined) return extra;
+  const { specs, trace, checks, thresholds, build, deploy } = value;
+  if (value.version !== 1) return "version";
+  if (!isObject(specs)) return "specs";
+  const specsExtra = stray(specs, ["dir", "id"]);
+  if (specsExtra !== undefined) return `specs.${specsExtra}`;
+  if (!isDir(specs.dir)) return "specs.dir";
+  if (!isIdPattern(specs.id)) return "specs.id";
+  if (!isObject(trace)) return "trace";
+  const traceExtra = stray(trace, ["adapter", "trailer_paths", "tagged_exports"]);
+  if (traceExtra !== undefined) return `trace.${traceExtra}`;
+  if (trace.adapter !== "trailers-and-tags" && trace.adapter !== "test-titles") return "trace.adapter";
+  for (const key of ["trailer_paths", "tagged_exports"] as const) {
+    if (trace.adapter === "test-titles" ? key in trace : !isList(trace[key], isDir)) return `trace.${key}`;
+  }
+  const noDotSegment = (e: string) => !e.replace(/\/$/, "").split("/").some((s) => s.startsWith("."));
+  if (!isList(value.edit_scope, (e) => typeof e === "string" && plainPath(e) && noDotSegment(e))) return "edit_scope";
+  for (const key of ["protected_paths", "approvers", "allowlist"] as const) if (!isFile(value[key])) return key;
+  if (!isFile(value.sca_exceptions) || !value.sca_exceptions.endsWith(".toml")) return "sca_exceptions";
+  if (!isObject(checks)) return "checks";
+  const checksExtra = stray(checks, TENANT_CHECKS);
+  if (checksExtra !== undefined) return `checks.${checksExtra}`;
+  for (const name of TENANT_CHECKS) {
+    const check = checks[name];
+    const format = CHECK_FORMATS[name];
+    if (check === undefined) continue;
+    if (!isObject(check)) return `checks.${name}`;
+    const checkExtra = stray(check, format === undefined ? ["run"] : ["run", "format"]);
+    if (checkExtra !== undefined) return `checks.${name}.${checkExtra}`;
+    const run = check.run;
+    if (!Array.isArray(run) || run.length === 0 || !run.every((a) => typeof a === "string" && a !== "")) return `checks.${name}.run`;
+    if (name === "test" && !run.some((a) => String(a).includes("{report}"))) return `checks.${name}.run`;
+    if (check.format !== format) return `checks.${name}.format`;
+  }
+  if (!isObject(thresholds)) return "thresholds";
+  const thresholdsExtra = stray(thresholds, ["mutation_break"]);
+  if (thresholdsExtra !== undefined) return `thresholds.${thresholdsExtra}`;
+  if (!isPercent(thresholds.mutation_break)) return "thresholds.mutation_break";
+  if (!isList(value.iac, isFile, 0)) return "iac";
+  if (build !== undefined) {
+    if (!isObject(build)) return "build";
+    const buildExtra = stray(build, ["artifact"]);
+    if (buildExtra !== undefined) return `build.${buildExtra}`;
+    if (!isFile(build.artifact)) return "build.artifact";
+  } else if (deploy !== "none") {
+    return "build.artifact";
+  }
+  if (deploy === "none") return value as unknown as Manifest;
+  if (!isObject(deploy)) return "deploy";
+  const deployExtra = stray(deploy, ["terraform", "paths"]);
+  if (deployExtra !== undefined) return `deploy.${deployExtra}`;
+  if (!isFile(deploy.terraform)) return "deploy.terraform";
+  if (!isList(deploy.paths, isFile)) return "deploy.paths";
+  return value as unknown as Manifest;
+}
+
+// The files the checks read policy from, which no edit_scope entry may reach (SPEC-001-R239).
+const policyFiles = (tenant: Manifest): string[] =>
+  [MANIFEST, FLOORS, tenant.protected_paths, tenant.allowlist, tenant.sca_exceptions, tenant.sca_exceptions.replace(/\.toml$/, ".md")];
+
+/**
+ * Reads the manifest through `read`, from a path to its text, and checks it: its fields, then that no edit_scope entry
+ * covers or lies under the specs directory, tasks/, the approvers file, the manifest, the floors, the protected-path,
+ * allowlist or SCA exception files, or a path of the protected-path file. Throws the manifest check's failure.
+ * @requirement SPEC-001-R239
+ */
+export function readManifest(read: (path: string) => string | undefined): Manifest {
+  const fields = manifestFields(json(read(MANIFEST)));
+  if (typeof fields === "string") throw new CheckFailure("manifest", `${MANIFEST} ${fields}`);
+  const guarded = [...reservedPaths(fields), ...policyFiles(fields), ...protectedPaths(read(fields.protected_paths) ?? "")];
+  if (fields.edit_scope.some((e) => guarded.some((p) => overlaps(e, p)))) throw new CheckFailure("manifest", `${MANIFEST} edit_scope`);
+  return fields;
+}
+
+const fileIn = (cwd: string) => (path: string): string | undefined => {
+  try {
+    return readFileSync(join(cwd, path), "utf8");
+  } catch {
+    return undefined;
+  }
+};
+
+/** The manifest in the working tree. @requirement SPEC-001-R239 */
+export const loadManifest = (cwd = "."): Manifest => readManifest(fileIn(cwd));
+
+/** What the signatures check read before the manifest existed. It judges a commit whose parent holds no manifest. */
+export const PRE_MANIFEST: Pick<Manifest, "specs" | "protected_paths" | "approvers"> = {
+  specs: { dir: "specs/", id: "SPEC-\\d{3}-R\\d+" },
+  protected_paths: "specs/protected-paths.txt",
+  approvers: "approvers.txt",
+};
+
+/**
+ * What judges one commit in the signatures check (SPEC-001-R12, R241): the manifest as of its parent, or PRE_MANIFEST
+ * where the parent holds none, and the paths guarded there: the protected-path file's paths, the manifest itself and
+ * the protected-path file itself. `read` gives a file as of the parent, or undefined. @requirement SPEC-001-R241
+ */
+export function signingFacts(read: (path: string) => string | undefined): { tenant: Pick<Manifest, "specs" | "protected_paths" | "approvers">; guarded: string[] } {
+  const tenant = read(MANIFEST) === undefined ? PRE_MANIFEST : readManifest(read);
+  return { tenant, guarded: [...protectedPaths(read(tenant.protected_paths) ?? ""), MANIFEST, tenant.protected_paths] };
+}
+
+/** The manifest at a commit, as the task and scope checks read their base and the producer its own commit. @requirement SPEC-001-R241 */
+export const manifestAt = (rev: string, cwd = "."): Manifest => readManifest((path) => showIn(cwd, rev, path));
+
+/** The floors after their rules, or the name of the first field that breaks one (SPEC-001-R240). @requirement SPEC-001-R240 */
+export function floorsFields(value: unknown): Floors | string {
+  if (!isObject(value)) return "unreadable";
+  const extra = stray(value, ["version", "tenant_checks", "thresholds", "protected_paths"]);
+  if (extra !== undefined) return extra;
+  if (value.version !== 1) return "version";
+  if (!isList(value.tenant_checks, (c) => (TENANT_CHECKS as unknown[]).includes(c), 0)) return "tenant_checks";
+  const { thresholds } = value;
+  if (!isObject(thresholds)) return "thresholds";
+  const thresholdsExtra = stray(thresholds, ["mutation_break"]);
+  if (thresholdsExtra !== undefined) return `thresholds.${thresholdsExtra}`;
+  if (!isPercent(thresholds.mutation_break)) return "thresholds.mutation_break";
+  if (!isList(value.protected_paths, (p) => typeof p === "string" && plainPath(p), 0)) return "protected_paths";
+  return { tenant_checks: value.tenant_checks as TenantCheck[], mutation_break: thresholds.mutation_break, protected_paths: value.protected_paths };
+}
+
+/**
+ * The first floor the manifest breaks, or undefined (SPEC-001-R240): a tenant check the floors require and the manifest
+ * does not define, a mutation break threshold below the floor's, or a floor path the protected-path file does not cover.
+ * @requirement SPEC-001-R240
+ */
+export function floorFailure(tenant: Manifest, floors: Floors, protectedList: readonly string[]): string | undefined {
+  const dropped = floors.tenant_checks.find((name) => tenant.checks[name] === undefined);
+  if (dropped !== undefined) return `floor tenant_checks ${dropped}`;
+  if (tenant.thresholds.mutation_break < floors.mutation_break) return `floor thresholds.mutation_break ${floors.mutation_break}`;
+  const open = floors.protected_paths.find((p) => guardedBy(p, protectedList) === undefined);
+  return open === undefined ? undefined : `floor protected_paths ${open}`;
+}
+
+/**
+ * The manifest check (SPEC-001-R239, R240): the manifest in `cwd`, then the floors beside it. @requirement SPEC-001-R239
+ * @requirement SPEC-001-R240
+ */
+export function manifestCheck(cwd = "."): void {
+  const read = fileIn(cwd);
+  const tenant = readManifest(read);
+  const floors = floorsFields(json(read(FLOORS)));
+  if (typeof floors === "string") throw new CheckFailure("manifest", `${FLOORS} ${floors}`);
+  const failure = floorFailure(tenant, floors, protectedPaths(read(tenant.protected_paths) ?? ""));
+  if (failure !== undefined) throw new CheckFailure("manifest", failure);
 }
 
 /**
  * Parses a task file strictly and throws the task check's failure (SPEC-001-R64). The lines between a first line "---"
  * and the next "---" line are the front matter, each "<key>: <value>"; the rest is the body, the instruction.
- * `protectedList` is specs/protected-paths.txt at the base commit. @requirement SPEC-001-R64
+ * `protectedList` is the manifest's protected-path file at the base commit. @requirement SPEC-001-R64
  */
-export function parseTask(id: string, text: string, protectedList: readonly string[] = []): Task {
+export function parseTask(id: string, text: string, protectedList: readonly string[], tenant: Manifest): Task {
   const failure = (what: string) => new CheckFailure("task", `${id} ${what}`);
   const lines = text.split("\n");
   const close = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
@@ -669,30 +941,34 @@ export function parseTask(id: string, text: string, protectedList: readonly stri
     }
     return entries;
   };
-  const requirements = list("requirements", (e) => SPEC_ID.test(e));
-  const produces = list("produces", (e) => plainPath(e) && inDeliveryScope(e) && ![...RESERVED_PATHS, ...protectedList].some((p) => overlaps(e, p)));
+  const ids = idMatcher(tenant);
+  const requirements = list("requirements", (e) => ids.test(e));
+  const guarded = [...reservedPaths(tenant), ...protectedList];
+  const produces = list("produces", (e) => plainPath(e) && inDeliveryScope(e, tenant.edit_scope) && !guarded.some((p) => overlaps(e, p)));
   const body = lines.slice(close + 1).join("\n");
   if (body.trim() === "") throw failure("empty body");
   if (Buffer.byteLength(body, "utf8") > MAX_TASK_BODY_BYTES) throw failure(`body over ${MAX_TASK_BODY_BYTES} bytes`);
   return { id, requirements, produces, body };
 }
 
-/** Requirement IDs that a file under specs/ defines at `rev` (SPEC-001-R65). @requirement SPEC-001-R65 */
-export function requirementIdsAt(rev: string, cwd = "."): Set<string> {
-  const files = gitIn(cwd, "ls-tree", "-r", "-z", "--name-only", rev, "--", "specs/").stdout.split("\0").filter((f) => f.endsWith(".md"));
-  return new Set(files.flatMap((f) => requirementIds(showIn(cwd, rev, f) ?? "")));
+/** Requirement IDs that a file under the manifest's specs directory defines at `rev` (SPEC-001-R65, R241). @requirement SPEC-001-R65 */
+export function requirementIdsAt(rev: string, cwd: string, tenant: Pick<Manifest, "specs">): Set<string> {
+  const files = gitIn(cwd, "ls-tree", "-r", "-z", "--name-only", rev, "--", tenant.specs.dir).stdout.split("\0").filter((f) => f.endsWith(".md"));
+  return new Set(files.flatMap((f) => requirementIds(showIn(cwd, rev, f) ?? "", tenant.specs.id)));
 }
 
 /**
- * Reads tasks/<ID>.task.md at `base` with git show only and checks it (SPEC-001-R64), then checks that specs/ at `base`
- * defines every requirement it cites, naming the first that is not (SPEC-001-R65). @requirement SPEC-001-R64 @requirement SPEC-001-R65
+ * Reads tasks/<ID>.task.md at `base` with git show only and checks it (SPEC-001-R64), then checks that the specs
+ * directory at `base` defines every requirement it cites, naming the first that is not (SPEC-001-R65). The manifest, its
+ * protected-path file and the specs are read at `base` too (SPEC-001-R241). @requirement SPEC-001-R64 @requirement SPEC-001-R65
  */
 export function readTask(id: string, base: string, cwd = "."): Task {
   if (!TASK_ID.test(id)) throw new CheckFailure("task", "invalid task id");
   const text = showIn(cwd, base, `tasks/${id}.task.md`);
   if (text === undefined) throw new CheckFailure("task", `${id} not found`);
-  const task = parseTask(id, text, protectedPaths(showIn(cwd, base, PROTECTED) ?? ""));
-  const defined = requirementIdsAt(base, cwd);
+  const tenant = manifestAt(base, cwd);
+  const task = parseTask(id, text, protectedPaths(showIn(cwd, base, tenant.protected_paths) ?? ""), tenant);
+  const defined = requirementIdsAt(base, cwd, tenant);
   const unapproved = task.requirements.find((r) => !defined.has(r));
   if (unapproved !== undefined) throw new CheckFailure("task", `${id} cites unapproved ${unapproved}`);
   return task;
@@ -749,9 +1025,9 @@ export function pathEntries(commit: string, parent: string | undefined, cwd = ".
  * reserved, protected at the base or outside the task's produces, and otherwise if it leaves a symlink or a gitlink.
  * @requirement SPEC-001-R67
  */
-export function scopeFailure(entries: readonly PathEntry[], produces: readonly string[], protectedList: readonly string[]): string | undefined {
+export function scopeFailure(entries: readonly PathEntry[], produces: readonly string[], protectedList: readonly string[], reserved: readonly string[]): string | undefined {
   for (const path of [...new Set(entries.map((e) => e.path))].sort(byteOrder)) {
-    if (guardedIgnoringCase(path, protectedList) !== undefined || guardedBy(path, produces) === undefined) return printable(path);
+    if (guardedIgnoringCase(path, protectedList, reserved) !== undefined || guardedBy(path, produces) === undefined) return printable(path);
     const link = entries.find((e) => e.path === path && (e.mode === "120000" || e.mode === "160000"));
     if (link) return `${printable(path)} mode ${link.mode}`;
   }
@@ -785,9 +1061,45 @@ export function scopeCheck(args: readonly string[], cwd = "."): void {
   const task = readTask(id, base, cwd);
   const stray = tasked.flatMap((c) => c.specs).find((s) => !task.requirements.includes(s));
   if (stray !== undefined) throw new CheckFailure("scope", `Spec ${printable(stray)} not in ${task.id}`);
-  const protectedList = protectedPaths(showIn(cwd, base, PROTECTED) ?? "");
-  const failure = scopeFailure(tasked.flatMap((c) => pathEntries(c.sha, c.parent, cwd)), task.produces, protectedList);
+  const tenant = manifestAt(base, cwd);
+  const protectedList = protectedPaths(showIn(cwd, base, tenant.protected_paths) ?? "");
+  const failure = scopeFailure(tasked.flatMap((c) => pathEntries(c.sha, c.parent, cwd)), task.produces, protectedList, reservedPaths(tenant));
   if (failure !== undefined) throw new CheckFailure("scope", failure);
+}
+
+// Every test title Vitest lists, one per line (SPEC-001-R11). Runner reports replace it in backlog factory-trc.
+function vitestTitles(cwd: string): string {
+  const listed = tool(["node_modules/.bin/vitest", "list", "--json"], cwd);
+  if (listed.status !== 0) mustPass("trace", listed, "vitest list error");
+  return (JSON.parse(listed.stdout) as { name: string }[]).map((t) => t.name).join("\n");
+}
+
+/**
+ * The trace check (SPEC-001-R11), with the manifest's specs directory, ID pattern and adapter (SPEC-001-R241): rules (a)
+ * to (c) with trailers-and-tags, on its trailer paths and tagged exports, and only rule (b) with test-titles. `titles`
+ * lists the test titles. @requirement SPEC-001-R11 @requirement SPEC-001-R241
+ */
+export function traceCheck(cwd = ".", titles: (cwd: string) => string = vitestTitles): void {
+  const tenant = loadManifest(cwd);
+  const ls = (...patterns: string[]) => gitIn(cwd, "ls-files", "-z", "--", ...patterns).stdout.split("\0").filter(Boolean);
+  const read = (file: string) => readFileSync(join(cwd, file), "utf8");
+  const ids = new Set(ls(`${tenant.specs.dir}*.md`).flatMap((f) => requirementIds(read(f), tenant.specs.id)));
+  const { trace } = tenant;
+  if (trace.adapter === "trailers-and-tags") {
+    const log = gitIn(cwd, "log", "--format=%H%x1f%(trailers:key=Spec,valueonly,separator=%x2C)%x1e", "--", ...trace.trailer_paths).stdout;
+    for (const entry of log.split("\x1e").map((e) => e.trim()).filter(Boolean)) {
+      const values = (entry.split("\x1f")[1] ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+      if (values.length === 0 || !values.every((v) => ids.has(v))) throw new CheckFailure("trace", "missing Spec trailer");
+    }
+  }
+  const tests = titles(cwd);
+  const untested = [...ids].find((id) => !names(tests, id));
+  if (untested !== undefined) throw new CheckFailure("trace", `${untested} has no test`);
+  if (trace.adapter !== "trailers-and-tags") return;
+  for (const file of ls(...trace.tagged_exports.flatMap((dir) => [`${dir}*.ts`, `${dir}**/*.ts`]))) {
+    const bad = exportsOf(read(file), tenant.specs.id).find((e) => e.tags.length === 0 || !e.tags.every((t) => ids.has(t)));
+    if (bad) throw new CheckFailure("trace", `export ${bad.name} has no requirement`);
+  }
 }
 
 const show = (rev: string, path: string): string | undefined => {
@@ -795,7 +1107,15 @@ const show = (rev: string, path: string): string | undefined => {
   return r.status === 0 ? r.stdout : undefined;
 };
 
+// A tenant check's command from the manifest, or undefined when the manifest defines none (SPEC-001-R240, R241).
+const runOf = (name: TenantCheck): string[] | undefined => loadManifest().checks[name]?.run;
+
 const checks: Record<string, (args: string[]) => void | Promise<void>> = {
+  // First: every later check reads the manifest, and the floors bind only here (SPEC-001-R239, R240).
+  manifest() {
+    manifestCheck();
+  },
+
   secrets() {
     const dir = mkdtempSync(join(tmpdir(), "gitleaks-"));
     const report = join(dir, "report.json");
@@ -810,7 +1130,7 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   },
 
   allowlist() {
-    const allowed = allowedNames(readFileSync("allowed-deps.txt", "utf8"));
+    const allowed = allowedNames(readFileSync(loadManifest().allowlist, "utf8"));
     const missing = tracked("package.json", "**/package.json").flatMap((p) =>
       dependencyNames(JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>).filter((n) => !allowed.has(n)),
     );
@@ -837,11 +1157,14 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   },
 
   install() {
-    mustPass("install", tool(COMMANDS.install), "package-lock.json");
+    const run = runOf("install");
+    if (run) mustPass("install", tool(run), "package-lock.json");
   },
 
   lint() {
-    const r = tool(["node_modules/.bin/eslint", ".", "--format", "json"]);
+    const run = runOf("lint");
+    if (!run) return;
+    const r = tool(run);
     if (r.status === 0) return;
     const files = (JSON.parse(r.stdout || "[]") as { filePath: string; messages: { ruleId: string | null; severity: number }[] }[]);
     const ids = files.flatMap((f) => f.messages.filter((m) => m.severity === 2).map((m) => m.ruleId ?? "parse-error"));
@@ -849,12 +1172,14 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   },
 
   typecheck() {
-    const r = tool(["node_modules/.bin/tsc", "--noEmit", "-p", "."]);
+    const run = runOf("typecheck");
+    if (!run) return;
+    const r = tool(run);
     mustPass("typecheck", r, /^([^\s(]+)\(\d+,\d+\): error/m.exec(r.stdout)?.[1] ?? "tsc error");
   },
 
   iac() {
-    for (const dir of ["infra/sandbox", "infra/org"]) {
+    for (const dir of loadManifest().iac) {
       mustPass("iac", tool(["terraform", "fmt", "-check", "-recursive"], dir), dir);
       mustPass("iac", tool(["terraform", "init", "-backend=false", "-input=false", "-no-color"], dir), dir);
       mustPass("iac", tool(["terraform", "validate", "-no-color"], dir), dir);
@@ -873,7 +1198,8 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
 
   sca() {
     const lockfiles = lockfilePaths().flatMap((l) => ["-L", l]);
-    const exceptions = existsSync("specs/sca-exceptions.toml") ? ["--config", "specs/sca-exceptions.toml"] : [];
+    const toml = loadManifest().sca_exceptions;
+    const exceptions = existsSync(toml) ? ["--config", toml] : [];
     if (exceptions.length > 0) {
       const read = (path: string): string => {
         try {
@@ -882,7 +1208,7 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
           throw new CheckFailure("sca", `${path} unreadable`);
         }
       };
-      const entries = scaExceptions(read("specs/sca-exceptions.toml"), read("specs/sca-exceptions.md"));
+      const entries = scaExceptions(read(toml), read(toml.replace(/\.toml$/, ".md")));
       if (typeof entries === "string") throw new CheckFailure("sca", entries);
       // Warnings go to standard error, so standard output keeps only a failure line (SPEC-001-R1).
       const warnings = expiryWarnings(entries, new Date());
@@ -904,24 +1230,12 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   },
 
   trace() {
-    const ids = new Set(tracked("specs/*.md").flatMap((f) => requirementIds(readFileSync(f, "utf8"))));
-    const log = git("log", "--format=%H%x1f%(trailers:key=Spec,valueonly,separator=%x2C)%x1e", "--", "src", "test");
-    for (const entry of log.split("\x1e").map((e) => e.trim()).filter(Boolean)) {
-      const values = (entry.split("\x1f")[1] ?? "").split(",").map((v) => v.trim()).filter(Boolean);
-      if (values.length === 0 || !values.every((v) => ids.has(v))) throw new CheckFailure("trace", "missing Spec trailer");
-    }
-    const listed = tool(["node_modules/.bin/vitest", "list", "--json"]);
-    if (listed.status !== 0) mustPass("trace", listed, "vitest list error");
-    const tests = (JSON.parse(listed.stdout) as { name: string }[]).map((t) => t.name).join("\n");
-    const untested = [...ids].find((id) => !names(tests, id));
-    if (untested !== undefined) throw new CheckFailure("trace", `${untested} has no test`);
-    for (const file of tracked("src/*.ts", "src/**/*.ts")) {
-      const bad = exportsOf(readFileSync(file, "utf8")).find((e) => e.tags.length === 0 || !e.tags.every((t) => ids.has(t)));
-      if (bad) throw new CheckFailure("trace", `export ${bad.name} has no requirement`);
-    }
+    traceCheck();
   },
 
   signatures() {
+    // HEAD's approvers file must hold security keys only; each commit is judged by the manifest as of its parent.
+    const head = loadManifest();
     const log = git("log", "--reverse", "--topo-order", "--format=%H %P");
     const format = git("rev-parse", "--show-object-format").trim();
     const trusted = belowBaseline(SIGNATURES_BASELINE);
@@ -929,19 +1243,24 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
     for (const line of log.split("\n").filter(Boolean)) {
       const [commit = "", parent] = line.split(" ");
       const files = changedFiles(commit, parent);
-      const paths = protectedPaths((parent ? show(parent, PROTECTED) : undefined) ?? "");
-      const parentCopy = parent ? show(parent, "approvers.txt") : undefined;
-      if (!trusted.has(commit) && files.some((f) => f.startsWith("specs/") || f === "approvers.txt" || guardedBy(f, paths) !== undefined)) {
-        const approvers = approversFor(parentCopy, show(commit, "approvers.txt"), seen);
-        if (approvers === "" || !verifySigned(commit, approvers)) throw new CheckFailure("signatures", signatureId(files, paths));
+      const atParent = new Map<string, string | undefined>();
+      const read = (path: string) => {
+        if (!atParent.has(path)) atParent.set(path, parent ? show(parent, path) : undefined);
+        return atParent.get(path);
+      };
+      const { tenant, guarded: paths } = signingFacts(read);
+      const parentCopy = read(tenant.approvers);
+      if (!trusted.has(commit) && files.some((f) => f.startsWith(tenant.specs.dir) || f === tenant.approvers || guardedBy(f, paths) !== undefined)) {
+        const approvers = approversFor(parentCopy, show(commit, tenant.approvers), seen);
+        if (approvers === "" || !verifySigned(commit, approvers)) throw new CheckFailure("signatures", signatureId(files, paths, tenant));
         const required = requiredFlagsIn(parent ? show(parent, "scripts/checks.ts") : undefined);
         if (lacksRequiredFlags(sshSignature(commitSignature(git("cat-file", "commit", commit), format) ?? ""), required)) {
           throw new CheckFailure("signatures", `approver signature without ${flagWords(required)}: ${commit.slice(0, 12)}`);
         }
       }
-      if (parentCopy !== undefined || files.includes("approvers.txt")) seen = true;
+      if (parentCopy !== undefined || files.includes(tenant.approvers)) seen = true;
     }
-    const software = approverKeys(show("HEAD", "approvers.txt") ?? "").find((k) => !SECURITY_KEY_TYPES.includes(k.keyType));
+    const software = approverKeys(show("HEAD", head.approvers) ?? "").find((k) => !SECURITY_KEY_TYPES.includes(k.keyType));
     if (software) throw new CheckFailure("signatures", `approver key is not a security key: ${software.principal}`);
   },
 
@@ -976,10 +1295,12 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   },
 
   test() {
+    const run = runOf("test");
+    if (!run) return;
     const dir = mkdtempSync(join(tmpdir(), "vitest-"));
     const out = join(dir, "results.json");
     try {
-      const r = tool(["node_modules/.bin/vitest", "run", "--reporter=json", `--outputFile=${out}`]);
+      const r = tool(run.map((a) => a.replaceAll("{report}", out)));
       if (r.status === 0) return;
       const results = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")) as { testResults: TestFileResult[] }).testResults : [];
       // Which tests failed, and why, go to standard error and the run summary, so standard output keeps only the
@@ -1001,7 +1322,9 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   },
 
   mutation() {
-    const r = tool(["node_modules/.bin/stryker", "run"]);
+    const run = runOf("mutation");
+    if (!run) return;
+    const r = tool(run);
     mustPass("mutation", r, mutationId(r.stdout + r.stderr));
   },
 

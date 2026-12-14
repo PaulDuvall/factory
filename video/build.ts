@@ -19,7 +19,7 @@ const STEP_TIMEOUT = 600;
 const STOP_GRACE = 5;
 const RECORD_MARGIN = 300;
 const AUDIO_RATE = 48000;
-const ORDER = ["secrets", "allowlist", "workflows", "install", "lint", "typecheck", "iac", "sast", "sca", "trace", "ratchet", "signatures", "slides", "test", "mutation"];
+const ORDER = ["manifest", "secrets", "allowlist", "workflows", "install", "lint", "typecheck", "iac", "sast", "sca", "trace", "ratchet", "signatures", "slides", "test", "mutation"];
 
 interface Done { status: number; stdout: string; stderr: string }
 let running: ReturnType<typeof spawn> | undefined;

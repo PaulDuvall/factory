@@ -30,6 +30,8 @@ function runTestCheck(report: (root: string) => TestFileResult[], status: number
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "test-check-")));
   dirs.push(dir);
   mkdirSync(join(dir, "node_modules", ".bin"), { recursive: true });
+  // The check runs the manifest's test command, with {report} replaced by its report path (SPEC-001-R241).
+  writeFileSync(join(dir, "tenant.json"), readFileSync("tenant.json", "utf8"));
   const reportFile = join(dir, "report.json");
   writeFileSync(reportFile, JSON.stringify({ testResults: report(dir) }));
   const vitest = join(dir, "node_modules", ".bin", "vitest");

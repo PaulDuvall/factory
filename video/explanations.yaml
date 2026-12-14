@@ -4,6 +4,7 @@
 # the check stops a change and shown on screen each time ("<name> <does>").
 # scenarios: one sentence on what the agent, or the input, did. Written form; spoken-forms.yaml handles speech.
 checks:
+  manifest: { name: the manifest check, does: reads the project's settings and holds them to the factory's minimums. }
   secrets: { name: the secret scanner }
   allowlist: { name: the dependency allowlist, does: lets in only packages someone has approved by name. }
   workflows: { name: the workflow audit, does: inspects the pipeline's own files for unsafe settings. }

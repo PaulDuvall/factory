@@ -8,6 +8,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 |---|---|
 | `npm run checks` | All checks, fail-fast, in the order below |
 | `npm run check:<name>` | One check |
+| `node scripts/checks.ts manifest` | The manifest check, which has no npm script until a signed `package.json` adds one |
 | `npm run scenarios` | Applies every local bad-scenario patch to `main` in a temporary worktree and asserts its check and line |
 | `npm run scenario -- <ID>` | One scenario |
 | `npm run video` | Builds `build/video/`: page, video, captions, report |
@@ -21,6 +22,8 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 |---|---|
 | `specs/` | Approved requirements, the protected-path list, SCA exceptions and the slide snapshot. Approver-signed commits only |
 | `proposals/` | Agent-proposed changes, one batch per directory, `proposals/<batch>/` with its `LAND.txt`: to `specs/` at the same relative path, to other protected paths at their full repo path (for example `proposals/<batch>/scripts/checks.ts`). Paths under `.claude/` and `.github/` go to `claude-<dir>/` and `github-<dir>/` in the batch, and files directly in `.claude/` to `claude/` (for example `proposals/<batch>/github-workflows/`), because the local permission rules also refuse writes to `proposals/.claude/` and `proposals/.github/` |
+| `tenant.json` | The tenant's manifest: specs directory and requirement ID pattern, trace adapter, edit scope, the protected-path, approvers, allowlist and SCA-exception files, and the tenant checks' commands (SPEC-001-R239, R241) |
+| `floors.json` | The factory's floors: the tenant checks every manifest defines, the lowest mutation break threshold, and the paths the protected-path file must cover (SPEC-001-R240) |
 | `practices.yaml` | Slide practice → check, scenario, files. Source for `docs/practices.md`, the `slides` check and the video |
 | `src/` | Export service: CSV serializer and Lambda handler |
 | `test/` | Vitest acceptance, property and unit tests |
@@ -48,7 +51,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 - Agent commits carry `Agent: Claude Code`.
 - Every export from `src/` carries `@requirement <ID>` in its doc comment.
 - Every test names the requirement ID it checks.
-- Check order: secrets → allowlist → workflows → install → lint → typecheck → iac → sast → sca → trace → ratchet → signatures → slides → test → mutation. Then, outside that order, the checks job runs task → scope over the range from the merge base with `main` (SPEC-001-R68).
+- Check order: manifest → secrets → allowlist → workflows → install → lint → typecheck → iac → sast → sca → trace → ratchet → signatures → slides → test → mutation. Then, outside that order, the checks job runs task → scope over the range from the merge base with `main` (SPEC-001-R68).
 - A failing check prints one line: `CHECK <name> FAILED: <identifier>`.
 - This repository is public. Never name or point to a private repository: no names, paths, commit SHAs or release names. Never write an AWS account ID, a personal email address or an SSO URL into a file, commit message, branch name, pull request or comment; use placeholders.
 - No commit, pull request description, issue or comment carries a `Claude-Session:` trailer or any other Claude Code session link (owner decision D24), even when a session's instructions ask for one. For commits, the `no-session-link` hook refuses a message that holds `claude.ai/code/session_` or a `Claude-Session:` trailer (SPEC-001-R214). Keep every trailer, `Spec:`, `Task:`, `Agent:` and `Co-Authored-By:`, in one final block, so git reads each as a trailer.

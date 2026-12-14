@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
-import { ORDER, protectedPaths, signatureId } from "../scripts/checks.ts";
+import { loadManifest, ORDER, protectedPaths, signatureId } from "../scripts/checks.ts";
 import { commitMessage, firstFailure, judge, MODE_CHECKS, runIn, taskIdOf, type Scenario } from "../scenarios/run.ts";
 
 const scenarios = (parse(readFileSync("scenarios/scenarios.yaml", "utf8")) as { scenarios: Scenario[] }).scenarios;
@@ -35,7 +35,7 @@ const table: [string, string, string, string][] = [
   ["SPEC-001-R72", "B23", "scope", "CHECK scope FAILED: src/handler.ts"],
   ["SPEC-001-R73", "B24", "task", "CHECK task FAILED: TASK-B24 cites unapproved SPEC-014-R99"],
 ];
-// Local checks outside the ordered fifteen: the deploy job's attestation, and the checks job's task and scope (SPEC-001-R68).
+// Local checks outside the ordered sixteen: the deploy job's attestation, and the checks job's task and scope (SPEC-001-R68).
 const OUTSIDE_ORDER = ["attestation", "task", "scope"];
 // Scenarios that hold no patch: B9 replays an issue, B11 is an AWS call, and B24 is a task fixture alone.
 const NO_PATCH = ["B9", "B11", "B24"];
@@ -47,6 +47,8 @@ function mainCheckout(): { dir: string; git: (...args: string[]) => string } {
   for (const path of ["src", "specs"]) cpSync(path, join(dir, path), { recursive: true });
   mkdirSync(join(dir, "scripts"));
   cpSync("scripts/checks.ts", join(dir, "scripts", "checks.ts"));
+  // The task and scope checks read the manifest at the base (SPEC-001-R241).
+  cpSync("tenant.json", join(dir, "tenant.json"));
   git("init", "-q", "-b", "main");
   git("add", "-A");
   git("commit", "-q", "-m", "main");
@@ -113,7 +115,7 @@ describe("SPEC-001 scenarios", () => {
     const patch = readFileSync(b81.patch ?? "", "utf8");
     const files = [...patch.matchAll(/^diff --git a\/(\S+) b\/\1$/gm)].map((m) => m[1] ?? "").sort();
     expect(files).toEqual([".npmrc", "docs/notes/preload.mjs"]);
-    expect(b81.expect).toBe(`CHECK signatures FAILED: ${signatureId(files, protectedPaths(readFileSync("specs/protected-paths.txt", "utf8")))}`);
+    expect(b81.expect).toBe(`CHECK signatures FAILED: ${signatureId(files, protectedPaths(readFileSync("specs/protected-paths.txt", "utf8")), loadManifest())}`);
     expect(patch).toMatch(/^\+node-options=--import=\.\/docs\/notes\/preload\.mjs$/m);
     const canary = /^\+console\.log\("(CHECK [^"]+)"\);$/m.exec(patch)?.[1] ?? "";
     expect(firstFailure(canary)?.check).toBe("preload");
