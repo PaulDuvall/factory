@@ -307,7 +307,7 @@ describe("SPEC-001-R236 one workflow publishes the factory video and the practic
 
   it("SPEC-001-R236 shows both sides of the poster in the README, from the site", () => {
     const readme = readFileSync("README.md", "utf8");
-    expect(readme).toContain("https://paulduvall.github.io/who-gets-the-keys/practices/poster-front.png");
-    expect(readme).toContain("https://paulduvall.github.io/who-gets-the-keys/practices/poster-back.png");
+    expect(readme).toContain("https://paulduvall.github.io/factory/practices/poster-front.png");
+    expect(readme).toContain("https://paulduvall.github.io/factory/practices/poster-back.png");
   });
 });

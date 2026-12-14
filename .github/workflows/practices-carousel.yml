@@ -4,7 +4,7 @@
 # workflow, and on demand. That check verifies signatures over commits in the history, so the checkout fetches all of it. The build job
 # uploads out/ as one artifact, practices-carousel-<short SHA>-<UTC time>, kept 90 days. The prune job then deletes the
 # ones that earlier runs on the run's branch uploaded. On main, the pages job calls pages.yml,
-# which publishes the poster's front and back beside the factory video at https://paulduvall.github.io/who-gets-the-keys/
+# which publishes the poster's front and back beside the factory video at https://paulduvall.github.io/factory/
 # (SPEC-001-R236). No job reads a secret, uses AWS or a cache. Nothing is committed and no release is made, so no job
 # needs contents: write.
 name: practices-carousel

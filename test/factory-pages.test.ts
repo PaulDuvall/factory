@@ -194,6 +194,6 @@ describe("SPEC-001-R235 the factory video follows main", () => {
   });
 
   it("SPEC-001-R235 links the page from the README", () => {
-    expect(readFileSync("README.md", "utf8")).toContain("https://paulduvall.github.io/who-gets-the-keys/");
+    expect(readFileSync("README.md", "utf8")).toContain("https://paulduvall.github.io/factory/");
   });
 });

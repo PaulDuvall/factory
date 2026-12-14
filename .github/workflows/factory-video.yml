@@ -5,7 +5,7 @@
 # progress record. It uploads the report as factory-claims-<short SHA>-<UTC time>. The build job runs when the kit,
 # this workflow or the end card's counts in docs/progress.json changed since the newest video a run on main built, or
 # that build cannot be read, so the end card counts main (SPEC-001-R235), and on demand. On main, the pages job then
-# calls pages.yml, which publishes that video and the practices poster to https://paulduvall.github.io/who-gets-the-keys/
+# calls pages.yml, which publishes that video and the practices poster to https://paulduvall.github.io/factory/
 # (SPEC-001-R236). No job reads a secret, uses AWS or a cache. The prune job deletes the artifacts that earlier runs on
 # the run's branch uploaded. Nothing is committed and no release is made, so no job needs contents: write.
 name: factory-video

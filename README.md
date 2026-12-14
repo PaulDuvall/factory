@@ -1,6 +1,6 @@
 # factory
 
-[![watch: the factory video, 2 min](https://img.shields.io/badge/watch-the%20factory%20video%2C%202%20min-blue)](https://paulduvall.github.io/who-gets-the-keys/)
+[![watch: the factory video, 2 min](https://img.shields.io/badge/watch-the%20factory%20video%2C%202%20min-blue)](https://paulduvall.github.io/factory/)
 [![pipeline](https://img.shields.io/github/actions/workflow/status/PaulDuvall/factory/pipeline.yml?branch=main&label=pipeline)](https://github.com/PaulDuvall/factory/actions/workflows/pipeline.yml?query=branch%3Amain)
 [![bad changes stopped](https://img.shields.io/github/actions/workflow/status/PaulDuvall/factory/scenarios.yml?branch=main&label=bad%20changes%20stopped)](https://github.com/PaulDuvall/factory/actions/workflows/scenarios.yml)
 [![mutation floor](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FPaulDuvall%2Ffactory%2Fmain%2Fstryker.config.json&query=%24.thresholds.break&label=mutation%20floor&suffix=%25)](stryker.config.json)
@@ -13,15 +13,15 @@
 
 Companion repo to the talk “Who Gets the Keys?”: an AI agent writes the code, the pipeline holds the keys, and 22 deliberately bad changes are stopped before they ship.
 
-**[Watch the factory video](https://paulduvall.github.io/who-gets-the-keys/)**: 2 minutes, narrated and captioned, no sign-in. It walks through the software factory this repo builds toward, then ends on what is built and what is left, counted on `main`. The `factory-video` workflow rebuilds it whenever that changes ([more below](#factory-video)).
+**[Watch the factory video](https://paulduvall.github.io/factory/)**: 2 minutes, narrated and captioned, no sign-in. It walks through the software factory this repo builds toward, then ends on what is built and what is left, counted on `main`. The `factory-video` workflow rebuilds it whenever that changes ([more below](#factory-video)).
 
-[![The software factory: the agent sandbox, the pipeline and its checks, the receipt and production. Click to watch the guided video.](https://paulduvall.github.io/who-gets-the-keys/poster.png)](https://paulduvall.github.io/who-gets-the-keys/)
+[![The software factory: the agent sandbox, the pipeline and its checks, the receipt and production. Click to watch the guided video.](https://paulduvall.github.io/factory/poster.png)](https://paulduvall.github.io/factory/)
 
-**[The practices poster](https://paulduvall.github.io/who-gets-the-keys/#poster)**: every practice from the talk for code an AI agent writes, on one two-sided page, rebuilt whenever the carousel kit or `practices.yaml` changes on `main`. The front is the factory view: where and when each practice runs. The back is a checklist to tick. Click a side for full size, or get [both sides as a PDF](https://paulduvall.github.io/who-gets-the-keys/practices/poster.pdf).
+**[The practices poster](https://paulduvall.github.io/factory/#poster)**: every practice from the talk for code an AI agent writes, on one two-sided page, rebuilt whenever the carousel kit or `practices.yaml` changes on `main`. The front is the factory view: where and when each practice runs. The back is a checklist to tick. Click a side for full size, or get [both sides as a PDF](https://paulduvall.github.io/factory/practices/poster.pdf).
 
 <p>
-<a href="https://paulduvall.github.io/who-gets-the-keys/practices/poster-front.png"><img src="https://paulduvall.github.io/who-gets-the-keys/practices/poster-front.png" alt="The poster's front: every practice in the factory, by where and when it runs" width="49%"></a>
-<a href="https://paulduvall.github.io/who-gets-the-keys/practices/poster-back.png"><img src="https://paulduvall.github.io/who-gets-the-keys/practices/poster-back.png" alt="The poster's back: a checklist of every practice, section by section" width="49%"></a>
+<a href="https://paulduvall.github.io/factory/practices/poster-front.png"><img src="https://paulduvall.github.io/factory/practices/poster-front.png" alt="The poster's front: every practice in the factory, by where and when it runs" width="49%"></a>
+<a href="https://paulduvall.github.io/factory/practices/poster-back.png"><img src="https://paulduvall.github.io/factory/practices/poster-back.png" alt="The poster's back: a checklist of every practice, section by section" width="49%"></a>
 </p>
 
 | | |
@@ -296,19 +296,19 @@ The script it calls is [`scripts/bootstrap/cloud-session-setup.sh`](scripts/boot
 
 ## Factory video
 
-**Watch it: [https://paulduvall.github.io/who-gets-the-keys/](https://paulduvall.github.io/who-gets-the-keys/)**, the narrated guided video built from `main`, with no sign-in. The page names the commit it was built from.
+**Watch it: [https://paulduvall.github.io/factory/](https://paulduvall.github.io/factory/)**, the narrated guided video built from `main`, with no sign-in. The page names the commit it was built from.
 
 `factory-video/` builds the "software factory" scene for the talk: a narrated, captioned guided video, an 18 s loop for the deck, and a poster. It shows the factory this repository is building toward, and `factory-video/claims.json` records, claim by claim, how much of it is built. The videos are not committed. The `factory-video` workflow builds them when started by hand, and on a push to `main` when the kit, the workflow or the end card's counts in `docs/progress.json` changed since the newest video built on `main`, so the end card follows `main` (SPEC-001-R227, R235). On `main`, it then calls `pages.yml`, which publishes the guided video and the practices poster to the page above with GitHub Pages (SPEC-001-R236). The workflow also keeps the newest build's files, as one artifact named `factory-video-<short SHA>-<UTC time>`, which expires 90 days after upload.
 
 | To get | Do |
 |---|---|
-| The guided video in a browser | Open [https://paulduvall.github.io/who-gets-the-keys/](https://paulduvall.github.io/who-gets-the-keys/). It plays `factory-guided.mp4` with its captions file beside it |
-| Every file of the newest build, in a browser | Open the [factory-video runs on `main`](https://github.com/PaulDuvall/who-gets-the-keys/actions/workflows/factory-video.yml?query=branch%3Amain). Open the newest run whose Artifacts section lists a `factory-video-…` artifact, and download it. Runs that only checked the claims list a `factory-claims-…` artifact instead. GitHub asks you to sign in to download |
+| The guided video in a browser | Open [https://paulduvall.github.io/factory/](https://paulduvall.github.io/factory/). It plays `factory-guided.mp4` with its captions file beside it |
+| Every file of the newest build, in a browser | Open the [factory-video runs on `main`](https://github.com/PaulDuvall/factory/actions/workflows/factory-video.yml?query=branch%3Amain). Open the newest run whose Artifacts section lists a `factory-video-…` artifact, and download it. Runs that only checked the claims list a `factory-claims-…` artifact instead. GitHub asks you to sign in to download |
 | Every file of the newest build, from a terminal | The command below, with the GitHub CLI signed in. It downloads the newest build of each branch that has one, normally only `main`'s |
 | The one to watch | `factory-guided.mp4`: 124.7 s, 1920×1080, narrated and captioned. It shows the whole target, then ends on a card of what is built and what is left. [factory-video/README.md](factory-video/README.md#outputs) lists the other files |
 
 ```bash
-gh run download --repo PaulDuvall/who-gets-the-keys --pattern 'factory-video-*'
+gh run download --repo PaulDuvall/factory --pattern 'factory-video-*'
 ```
 
 ## Docs

@@ -1,4 +1,4 @@
-# Publishes the repository's GitHub Pages site, https://paulduvall.github.io/who-gets-the-keys/ (SPEC-001-R236): the
+# Publishes the repository's GitHub Pages site, https://paulduvall.github.io/factory/ (SPEC-001-R236): the
 # factory video's guided video and the practices carousel's poster, each from the newest build that a run on main
 # uploaded. A repository has one Pages site, and each deploy replaces all of it, so this is the only workflow that
 # deploys there. factory-video.yml and practices-carousel.yml call it after their builds on main, from jobs in one
