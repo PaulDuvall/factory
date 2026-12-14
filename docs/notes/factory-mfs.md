@@ -286,6 +286,10 @@ A validator subagent got the spec rows, the code, the tests and the diff, not th
 
 The preflight list in CLAUDE.md names tsc, ESLint, Vitest and the trace, slides and secrets checks, not sast. The batch passed all of those. Its first scenario run then failed 11 of the 19 local scenarios at the sast check, on `detect-non-literal-regexp`, so main's own checks would have failed after landing. A batch that changes `scripts/` should run the sast check in its preflight; a later CLAUDE.md change can add it.
 
+### Landed
+
+The owner landed the batch with `land.sh` on 2026-12-14 as `334e45d`, signed with the approver key. Candidate run 49205598317 on `candidate/land-factory-mfs` and `main` run 49206009311 passed; the deploy was skipped, as nothing deployable changed. Backlog `factory-mfs` is closed; `factory-stk` is next.
+
 ### Found outside this batch
 
 `proposals/agent-lands-main/CLAUDE.proposed.md` was staged before the factory copy. Landed as it is, it would turn CLAUDE.md's title and purpose back to who-gets-the-keys. It needs rebuilding on the current CLAUDE.md, or dropping. `pipeline.yml` line 7 still says "fifteen ordered checks"; it is left for a later signed change.

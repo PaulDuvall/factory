@@ -23,6 +23,7 @@ The count starts on 2026-11-16, the day decision 0010 started this log. Rows dat
 
 | 2026-12-13 | `b12514b`, `421f418`, `1f833bc` | None: Actions was off and no ruleset protected `main` | The sca fixes and exceptions, semgrep 1.189.0 in `scripts/ci/`, and the factory identity. No approver key signed them | Pushed to `main` by hand | Not an approval. Batch `signatures-baseline` exempts exactly these three; the signatures check judges every later commit |
 | 2026-12-14 | `d894cd9` | Approver signature | Batch `signatures-baseline`: SPEC-001-R12, `scripts/checks.ts`, `test/checks.test.ts` | Approved, with no change asked | Nothing. `land.sh`'s preflight on the owner's Mac caught a test that failed only on macOS before signing; fixed in `d517d52` |
+| 2026-12-14 | `334e45d` | Approver signature | Batch `factory-mfs`: `tenant.json`, `floors.json`, the manifest check, SPEC-001-R239 to R241 and R1, `scripts/checks.ts`, `scripts/ci/producer.ts`, `CLAUDE.md`. Candidate run 49205598317, main run 49206009311, deploy skipped | Approved, with no change asked | Nothing at signing. Before it, the independent review found the signatures check could be led to guard nothing, and the scenario run found the sast check failing on regular expressions built from the manifest; both were fixed in the batch |
 
 ## Rejections after the checks passed
 
