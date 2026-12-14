@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "specs": { "dir": "specs/", "id": "SPEC-\\d{3}-R\\d+" },
+  "trace": { "adapter": "trailers-and-tags", "trailer_paths": ["src/", "test/"], "tagged_exports": ["src/"] },
+  "edit_scope": ["src/", "test/", "docs/", "traceability.md"],
+  "protected_paths": "specs/protected-paths.txt",
+  "approvers": "approvers.txt",
+  "allowlist": "allowed-deps.txt",
+  "sca_exceptions": "specs/sca-exceptions.toml",
+  "checks": {
+    "install": { "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"] },
+    "lint": { "run": ["node_modules/.bin/eslint", ".", "--format", "json"], "format": "eslint-json" },
+    "typecheck": { "run": ["node_modules/.bin/tsc", "--noEmit", "-p", "."], "format": "tsc" },
+    "test": { "run": ["node_modules/.bin/vitest", "run", "--reporter=json", "--outputFile={report}"], "format": "vitest-json" },
+    "mutation": { "run": ["node_modules/.bin/stryker", "run"], "format": "stryker" }
+  },
+  "thresholds": { "mutation_break": 95 },
+  "iac": ["infra/factory", "infra/sandbox", "infra/org"],
+  "build": { "artifact": "dist/function.zip" },
+  "deploy": { "terraform": "infra/sandbox", "paths": ["src", "infra/sandbox", "tsconfig.json", "package.json", "package-lock.json"] }
+}
