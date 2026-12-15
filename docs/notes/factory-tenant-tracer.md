@@ -42,12 +42,21 @@ Each row is a rule the tracer runs without. The first three make the check bindi
 
 | # | Loosened | What it allows now | To tighten |
 |---|---|---|---|
-| 1 | No ruleset on the tenant's `main` | `main` moves without a passing check, and force pushes are allowed. The owner used one to re-sign `6598938` | A ruleset like `scripts/bootstrap/github.sh`'s: require the check `checks`, no force push, linear history |
+| 1 | No ruleset on the tenant's `main`. **Tightened on 2026-12-15**, see below | `main` moved without a passing check, and force pushes were allowed. The owner used one to re-sign `6598938` | A ruleset like `scripts/bootstrap/github.sh`'s: require the check `checks`, no force push, linear history |
 | 2 | The tenant defines its own check job | A signed tenant commit can change or drop the job. The signature is the only thing in the way | A reusable workflow in the factory that the tenant calls at a pinned commit, so the job's steps are the factory's: backlog `factory-vrf`, "Make the pipeline a reusable workflow that admits only the factory's runs" |
 | 3 | The factory commit is pinned by hand | A factory change reaches the tenant only through a signed tenant commit that moves `9f801ca` | Pin a release instead of a commit: backlog `factory-rel`, "Release factory 1.0.0" |
 | 4 | Signing in the tenant is a bare `git commit -S` | A fresh clone signs with the global key, and OpenSSH prints no touch cue. The owner had no prompt to touch the key (2026-12-15) | A tenant landing path that does what `land.sh` does for the factory: set the approver key, print the touch cue, verify before pushing |
 | 5 | `package.json` and `package-lock.json` are the factory's | The tenant carries the factory's name, scripts and two dependencies it does not use, `@anthropic-ai/sandbox-runtime` and `yaml`, so its SCA exceptions are the factory's too | The tenant's own manifest, with a lockfile that the owner's npm makes |
 | 6 | Checks only | No task or scope check, build, receipt, attestation or deploy | The rest of backlog `factory-vrf` and later slices |
+
+Tightened on 2026-12-15, by the owner's `gh` commands, and read back by the agent:
+
+| Setting on the tenant | Read back |
+|---|---|
+| Ruleset `protect main`, id 29611811, active on the default branch, as `github.sh` builds the factory's | Rules `deletion`, `non_fast_forward`, `required_linear_history` and `required_status_checks`: `checks` from the GitHub Actions app, 15368, read from the tenant's passing run, with the branch up to date. Bypass actors 0; for the owner, `current_user_can_bypass` is `never` |
+| Merge methods | Merge commits on, squash and rebase off. The linear-history rule blocks merge commits, so no pull request lands in GitHub |
+
+So a change reaches the tenant's `main` as it reaches the factory's: pushed to `candidate/<topic>`, checked there, then that commit pushed to `main`.
 
 Not loosened, but open:
 
