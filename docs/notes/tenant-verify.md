@@ -1,6 +1,6 @@
 # Batch tenant-verify: the factory's checks as a reusable workflow
 
-Staged on 2026-12-15, on top of `main` at `614230b`, after the owner chose "Factory workflow next". It tightens rule 2 of `docs/notes/factory-tenant-tracer.md`: the tenant `PaulDuvall/factory-tenant-export` defines its own check job, so a signed tenant commit decides which steps run. `.github/`, `specs/` and `CLAUDE.md` are protected, so the owner lands it with `land.sh` and signs it.
+Landed as `e39e386` on 2026-12-15, signed by the owner with `land.sh`; candidate run 49623951840 and main run 49624588753 passed, deploy skipped. Staged on 2026-12-15, on top of `main` at `614230b`, after the owner chose "Factory workflow next". It tightens rule 2 of `docs/notes/factory-tenant-tracer.md`: the tenant `PaulDuvall/factory-tenant-export` defines its own check job, so a signed tenant commit decides which steps run. `.github/`, `specs/` and `CLAUDE.md` are protected, so the owner lands it with `land.sh` and signs it.
 
 ## What lands
 
