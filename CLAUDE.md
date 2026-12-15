@@ -31,7 +31,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 | `scripts/bootstrap/` | Human-run scripts: GitHub settings, AWS bootstrap, slide refresh, history rewrite, approver-key rotation |
 | `scenarios/` | `scenarios.yaml`, 18 patches, `B01` to `B18` and `B23` (B9, B11 and B24 have none), the B9 fixture, the B23 and B24 task fixtures, harness `run.ts` |
 | `tasks/` | Task files, `tasks/<ID>.task.md`: the requirements one delivery serves, the paths it may produce, and the instruction (SPEC-001-R64). The runner producer works only from one. Approver-signed commits only |
-| `.github/workflows/` | `pipeline.yml`, `issue-triage.yml`, `scenarios.yml`, `video.yml`, and `producer.yml`, the owner-dispatched runner producer (helpers in `scripts/ci/producer.ts`) |
+| `.github/workflows/` | `pipeline.yml`, `issue-triage.yml`, `scenarios.yml`, `video.yml`, `producer.yml`, the owner-dispatched runner producer (helpers in `scripts/ci/producer.ts`), and `verify.yml`, the checks a tenant calls (SPEC-001-R243) |
 | `.github/egress/allowlist.json` | Egress allowlist shared by triage and the B9 replay |
 | `.github/egress/producer-allowlist.json` | The runner producer's sandbox allowlist: no host |
 | `infra/factory/`, `infra/sandbox/`, `infra/org/` | Terraform: the factory's roles, KMS key and break-glass alarm; the tenant's workload; SCP |
@@ -76,6 +76,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 ## Owner steps
 
 - Every owner step names the terminal, the exact command, the one line that means success, and what to do on anything else.
+- Every owner step starts with a `cd` line to the full directory, such as `~/Code/factory`, even when the step before ran there, or says "any directory" when none matters: the owner works in several terminal tabs (2026-12-15).
 - One step at a time. Give the next step only after reading the previous step's result yourself.
 - Never push to `main` while any `main` deploy waits for approval. Check with the Actions API before each push.
 - Before the first landing step of a batch, simulate the owner's Mac in the preflight's scratch worktree: a Homebrew-style `node@<major>` under `/opt/homebrew/opt/`, and a `seq` first on PATH that prints `1` and `0` for `seq 0`, as macOS's BSD `seq` does. CI and the cloud container run Linux, so two failures on 2026-11-12 showed only on the owner's Mac.
