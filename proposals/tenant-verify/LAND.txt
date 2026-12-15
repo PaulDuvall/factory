@@ -1,0 +1,14 @@
+# Owner request of 2026-12-15 (backlog factory-vrf, rule 2 of docs/notes/factory-tenant-tracer.md): move the tenant's
+# check job into the factory. verify.yml is a reusable workflow that a tenant calls at a factory commit SHA; it checks out
+# that tenant and the factory at job.workflow_sha, and runs the ordered checks with the two roots of SPEC-001-R241.
+# This repository's own pipeline does not change. CLAUDE.md gains the file-map entry and the owner-step rule that every
+# step starts with a cd line. No AWS change. Batch notes: docs/notes/tenant-verify.md.
+message: workflows: verify.yml, the factory's checks as a reusable workflow a tenant calls (owner, 2026-12-15)
+spec: SPEC-001-R243
+move: SPEC-001-delivery-pipeline.md specs/SPEC-001-delivery-pipeline.md
+move: github-workflows/verify.yml .github/workflows/verify.yml
+move: test/verify-workflow.test.ts test/verify-workflow.test.ts
+move: traceability.md traceability.md
+move: CLAUDE.proposed.md CLAUDE.md
+move: docs/progress.json docs/progress.json
+move: docs/progress.svg docs/progress.svg
