@@ -73,7 +73,7 @@ The owner answered the checkpoint's questions on 2026-12-14 (section 7). The tem
 
 | Slice | Holds | Owner steps |
 |---|---|---|
-| vrf-1, two roots | `checks.ts` reads factory files from its own checkout; universal tools refuse tenant configuration. Spec rows R2, R4, R8, R9, R10, R240, R241 amended. No behavior change here. Built on 2026-12-14 (`docs/notes/factory-vrf-1.md`): the manifest's `build` and `deploy` fields moved to vrf-2, which rewrites `pipeline.yml` anyway | Sign with `land.sh` |
+| vrf-1, two roots | `checks.ts` reads factory files from its own checkout; universal tools refuse tenant configuration. Spec rows R2, R4, R8, R9, R10, R240, R241 amended. No behavior change here. Landed as `fb43078` on 2026-12-14 (`docs/notes/factory-vrf-1.md`): the manifest's `build` and `deploy` fields moved to vrf-2, which rewrites `pipeline.yml` anyway | Sign with `land.sh` |
 | vrf-2, caller and admission | `verify.yml`; `pipeline.yml` as its caller; the manifest gains `build.run`, and the build and deploy jobs read `build` and `deploy` from it; receipt v3; trust, state grant, ruleset context; the deploy runs from this repository again. Rows R17, R18, R40, R41, R45, R48, R50, R55, R56, R86, R190 and R232 amended, and one row added for the caller | Read the OIDC subject; sign with `land.sh`; run the break-glass apply that `owner-apply` names; switch the ruleset's required check; approve the first `sandbox` deploy |
 
 Each slice is preflighted and reviewed as `CLAUDE.md` says, and lands on its own.

@@ -1,5 +1,7 @@
 # factory-vrf-1: two roots
 
+Landed as `fb43078`, signed by the approver: candidate run 49433690864, main run 49434188479, deploy skipped.
+
 Batch `proposals/factory-vrf-1/`, slice vrf-1 of backlog `factory-vrf` (checkpoint `docs/notes/factory-vrf.md`). It needs an approver's signature: it changes `specs/` and `scripts/checks.ts`. No workflow and no AWS change, so there is no deploy to approve beyond the usual `sandbox` one, and nothing for the owner to apply.
 
 ## What lands
