@@ -8,7 +8,7 @@ Staged on 2026-12-15, on top of `main` at `614230b`, after the owner chose "Fact
 |---|---|
 | `.github/workflows/verify.yml` | New. Triggered only by `workflow_call`; one job, `verify`, with `contents: read`. It checks out the calling tenant with full history and the factory at `job.workflow_repository` and `job.workflow_sha`, installs the check tools and the factory's dependencies in the factory's checkout, and runs `node ../factory/scripts/checks.ts` in the tenant's. The steps are the tracer's, moved from the tenant |
 | `specs/SPEC-001-delivery-pipeline.md` | SPEC-001-R243, in the "Tenant manifest" table |
-| `test/verify-workflow.test.ts` | Five tests that hold `verify.yml` to SPEC-001-R243 |
+| `test/verify-workflow.test.ts` | Four tests that hold `verify.yml` to SPEC-001-R243 |
 | `traceability.md` | The SPEC-001-R243 row |
 | `CLAUDE.md` | `verify.yml` in the file map, and the owner-step rule that every step starts with a `cd` line (owner, 2026-12-15) |
 | `docs/progress.json`, `docs/progress.svg` | 120 approved requirements after landing, 119 before |
@@ -34,8 +34,25 @@ In a scratch worktree at `614230b` with the batch's moves applied, on the Mac st
 | ESLint on `test/verify-workflow.test.ts` | passed |
 | `node scripts/checks.ts workflows`: zizmor over every workflow, `verify.yml` included | passed |
 | secrets, trace, slides checks | passed |
-| vitest, every test | passed |
+| vitest, every test | passed: 32 files, 501 tests, after the review fixes |
 | `git apply --check` on every scenario patch | all apply. None touches a changed file |
+
+## Review
+
+An independent validator read SPEC-001-R243, `verify.yml`, the test, `pipeline.yml`'s checks job, the tenant's workflow and the two documentation pages, without the author's conclusions. It found no clause of R243 that `verify.yml` misses. The findings and what became of them:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| The test let `if:`, `continue-on-error`, `needs` or `env` through on the job or a step; a skipped job reports success | medium | Fixed: the job may hold only `permissions`, `runs-on`, `steps` and `timeout-minutes`, and a step only `name`, `uses`, `with`, `run` and `working-directory`. R243 now forbids them |
+| The secret check missed `secrets: inherit`, `secrets['X']` and a declared `workflow_call: secrets:` block | low-medium | Fixed: no word `secrets` in the file, and `on` is exactly `workflow_call` with nothing under it |
+| `cache: npm` on `setup-node` passed the test | low-medium | Fixed: each step's `with` is compared exactly |
+| The install step was checked with `toContain`, and the step order was not fixed | low | Fixed: the six steps are compared in order, with the run text exact |
+| Code the tenant holds (its manifest's commands, ESLint configuration, tests) runs as the same user before the later checks, and can rewrite `../factory` or the tools in `$RUNNER_TEMP/tools/bin` | medium-high | Not fixed: a read-only mode does not hold against the same user, and a separate user or sandbox is more than this slice. R243 now states it as the gap "Checks before `main`" accepts for this repository |
+| "runs that commit's checks and no others" overstated it, and the sentence on the job name did not follow from SPEC-001-R41 | wording | Fixed: R243 says the check code is the called commit's and the tenant's signed `.github/` holds which commit, and that a tenant's ruleset must require the name its call reports |
+| R243 did not say that the task and scope checks do not run | low | Fixed: it says so |
+| The runner's own Actions token is visible to tenant code; a `pull_request` caller would check out an unsigned merge ref | low | Not changed: the token reaches only the tenant's own cache scope, and the tenant's workflow runs on `push` only |
+
+The test was checked against ten breaks of `verify.yml`: `if: false` on the check step and on the job, `continue-on-error`, a secret in `env`, `cache: npm`, an extra install command, a declared secret, a step after the checks, an action pinned by tag, and `ref: main`. It failed on each, and passed on the staged file.
 
 ## After it lands: switching the tenant
 

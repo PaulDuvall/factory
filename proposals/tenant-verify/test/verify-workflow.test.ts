@@ -5,57 +5,53 @@ import { describe, expect, it } from "vitest";
 const WORKFLOW = ".github/workflows/verify.yml";
 const text = readFileSync(WORKFLOW, "utf8");
 interface Step { name?: string; uses?: string; run?: string; "working-directory"?: string; with?: Record<string, unknown> }
-interface Job { name?: string; "runs-on"?: string; permissions?: unknown; environment?: unknown; steps: Step[] }
-const workflow = parse(text) as { on: Record<string, unknown>; permissions: unknown; "cache-mode"?: string; jobs: Record<string, Job> };
+type Job = Record<string, unknown> & { steps: Step[] };
+const workflow = parse(text) as { on: unknown; permissions: unknown; "cache-mode"?: string; jobs: Record<string, Job> };
 const job = workflow.jobs["verify"] as Job;
-const checkouts = job.steps.filter((s) => s.uses?.startsWith("actions/checkout@") === true);
+const action = (uses: string | undefined): string => uses?.split("@")[0] ?? "";
+const INSTALL = [
+  'scripts/ci/install-tools.sh "$RUNNER_TEMP/tools/bin"',
+  'echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"',
+  "npm ci --ignore-scripts --no-audit --no-fund",
+  "",
+].join("\n");
 
 describe("SPEC-001-R243 the factory's checks as a reusable workflow for a tenant", () => {
-  it("SPEC-001-R243 is triggered only by workflow_call, with no permissions and no cache at workflow level", () => {
-    expect(Object.keys(workflow.on)).toEqual(["workflow_call"]);
+  it("SPEC-001-R243 is triggered only by workflow_call, with no inputs, secrets or outputs, and no permissions or cache at workflow level", () => {
+    expect(workflow.on).toEqual({ workflow_call: null });
     expect(workflow.permissions).toEqual({});
     expect(workflow["cache-mode"]).toBe("none");
   });
 
-  it("SPEC-001-R243 has one job, verify, not checks, on a GitHub-hosted runner with only contents: read", () => {
+  it("SPEC-001-R243 has one job, verify, not checks, on ubuntu-24.04 with only contents: read and no environment, env, condition or continue-on-error", () => {
     expect(Object.keys(workflow.jobs)).toEqual(["verify"]);
-    expect(job.name ?? "verify").toBe("verify");
+    expect(Object.keys(job).sort()).toEqual(["permissions", "runs-on", "steps", "timeout-minutes"]);
     expect(job["runs-on"]).toBe("ubuntu-24.04");
-    expect(job.permissions).toEqual({ contents: "read" });
-    expect(job.environment).toBeUndefined();
+    expect(job["permissions"]).toEqual({ contents: "read" });
+    const extra = job.steps.flatMap((s, i) => Object.keys(s).filter((k) => !["name", "uses", "with", "run", "working-directory"].includes(k)).map((k) => `${i}:${k}`));
+    expect(extra).toEqual([]);
   });
 
-  it("SPEC-001-R243 pins every action by SHA, enables no cache and references no secret", () => {
+  it("SPEC-001-R243 pins every action by SHA and references no secret", () => {
     const uses = job.steps.flatMap((s) => (s.uses === undefined ? [] : [s.uses]));
-    expect(uses.length).toBeGreaterThan(0);
+    expect(uses).toHaveLength(4);
     expect(uses.filter((u) => !/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/.test(u))).toEqual([]);
-    expect(uses.filter((u) => u.startsWith("actions/cache"))).toEqual([]);
-    const caching = job.steps.filter((s) => s.with?.["package-manager-cache"] === true || s.with?.["enable-cache"] === true
-      || (s.uses?.startsWith("actions/setup-node@") === true && s.with?.["package-manager-cache"] !== false)
-      || (s.uses?.startsWith("astral-sh/setup-uv@") === true && s.with?.["enable-cache"] !== false));
-    expect(caching).toEqual([]);
-    expect(text).not.toMatch(/secrets\./);
+    expect(text).not.toMatch(/\bsecrets\b/);
   });
 
-  it("SPEC-001-R243 checks out the tenant with full history and the factory at the commit that holds this workflow, without credentials", () => {
-    expect(checkouts).toHaveLength(2);
-    expect(checkouts[0]?.with).toEqual({ path: "tenant", "persist-credentials": false, "fetch-depth": 0 });
-    expect(checkouts[1]?.with).toEqual({
-      repository: "${{ job.workflow_repository }}",
-      ref: "${{ job.workflow_sha }}",
-      path: "factory",
-      "persist-credentials": false,
-    });
-  });
-
-  it("SPEC-001-R243 installs the tools and the factory's dependencies in the factory, then runs every check in the tenant", () => {
-    const runs = job.steps.filter((s) => s.run !== undefined);
-    expect(runs.map((s) => s["working-directory"])).toEqual(["factory", "tenant"]);
-    expect(runs[0]?.run).toContain('scripts/ci/install-tools.sh "$RUNNER_TEMP/tools/bin"');
-    expect(runs[0]?.run).toContain("npm ci --ignore-scripts");
-    expect(runs[1]?.run?.trim()).toBe("node ../factory/scripts/checks.ts");
-    expect(job.steps.at(-1)).toBe(runs[1]);
-    const setupNode = job.steps.find((s) => s.uses?.startsWith("actions/setup-node@") === true);
-    expect(setupNode?.with?.["node-version-file"]).toBe("factory/package.json");
+  it("SPEC-001-R243 checks out the tenant and the factory at the called commit without credentials, installs in the factory, and runs every check in the tenant last", () => {
+    expect(job.steps.map((s) => ({ action: action(s.uses), with: s.with, run: s.run, dir: s["working-directory"] }))).toEqual([
+      { action: "actions/checkout", with: { path: "tenant", "persist-credentials": false, "fetch-depth": 0 }, run: undefined, dir: undefined },
+      {
+        action: "actions/checkout",
+        with: { repository: "${{ job.workflow_repository }}", ref: "${{ job.workflow_sha }}", path: "factory", "persist-credentials": false },
+        run: undefined,
+        dir: undefined,
+      },
+      { action: "actions/setup-node", with: { "node-version-file": "factory/package.json", "package-manager-cache": false }, run: undefined, dir: undefined },
+      { action: "astral-sh/setup-uv", with: { version: "0.11.32", "enable-cache": false }, run: undefined, dir: undefined },
+      { action: "", with: undefined, run: INSTALL, dir: "factory" },
+      { action: "", with: undefined, run: "node ../factory/scripts/checks.ts", dir: "tenant" },
+    ]);
   });
 });
