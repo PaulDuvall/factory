@@ -53,3 +53,7 @@ Not loosened, but open:
 
 - GitHub's Dependabot updates run in the tenant. It started a minimatch update run (49603050810) on the first push and reports 2 moderate alerts. The Dependabot API answers this session with 403, so the alerts are not read here. Inference, not checked: they are the two minimatch advisories that the copied exceptions list.
 - The tenant's `seed` branch holds the agent's unsigned copy of the tree, `46ed05a`. The session cannot delete branches, so the owner deletes it.
+
+## Owner-step lesson
+
+On 2026-12-15 the owner ran a branch delete meant for the factory in the tenant's checkout: "I am in multiple dirs across tabs so you should never assume the dir". So every owner step starts with a `cd` line to the full directory, `~/Code/factory` or `~/Code/factory-tenant-export`, even when the previous step ran there, or says "any directory" when none matters. To stage: one line in `CLAUDE.md`, section "Owner steps", in the next batch the owner signs, so it needs no signing of its own.
