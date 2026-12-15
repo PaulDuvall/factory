@@ -65,6 +65,15 @@ Each tenant step changes `.github/`, a protected path in the tenant, so the owne
 
 Until step 4, the ruleset still requires `checks`. The switching commit cannot satisfy it, so step 4 must change the ruleset before the push.
 
+Done on 2026-12-15, with the agent reading each result back:
+
+| Step | Result |
+|---|---|
+| 1 | Draft `78b470d` on the tenant branch `draft/use-verify`, which no trigger matches: 0 runs. The factory's workflows check passed on it |
+| 2 | The owner signed `1655401` with the approver key and pushed it to `candidate/use-verify` |
+| 3 | Run 49626826450 passed all 16 checks with the factory at `e39e386`. Its check run is `checks / verify`, from app 15368: the calling job's name, a slash and the called job's name. Observed, not stated by GitHub's documentation |
+| 4 | The owner's `PUT` of ruleset 29611811 changed only the required check, to `checks / verify`, read back. `main` then accepted `1655401`, and its run, 49627414401, passed all 16 checks |
+
 ## What stays open
 
 - The tenant's workflow still chooses to call `verify.yml`, and at which factory commit. The ruleset's required check name and the tenant's signed `.github/` are what hold it. Pinning a release instead of a commit is backlog `factory-rel`.
