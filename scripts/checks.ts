@@ -3,11 +3,18 @@
 // Usage: node scripts/checks.ts [check [args] | practices-md]; node scripts/checks.ts task|scope [<base commit>]
 // No check imports a package before the install check has run, so the first four need only Node.js built-ins. The
 // tenant's facts come from tenant.json, which Node.js's own JSON parser reads, so every check can read it.
+// Two roots (SPEC-001-R241): the factory's own files come from the checkout that holds this file, and the tenant's from
+// the working directory. In this repository they are the same tree.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** The factory's checkout: the directory above this file's scripts/. The factory's own files are read from here. @requirement SPEC-001-R241 */
+export const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const factoryFile = (path: string): string => join(FACTORY_ROOT, path);
 
 export const ORDER = [
   "manifest", "secrets", "allowlist", "workflows", "install", "lint", "typecheck", "iac",
@@ -228,13 +235,41 @@ export function signatureId(files: readonly string[], paths: readonly string[], 
   return `unsigned change to ${guard ?? tenant.approvers}`;
 }
 
-// The universal checks' own commands (SPEC-001-R2, R4, R9, R10). The tenant checks' commands are in the manifest.
+// The universal checks' own commands (SPEC-001-R2, R4, R9, R10), with the factory's configuration and none of the
+// tenant's: gitleaks ignores gitleaks:allow comments, zizmor loads no zizmor.yml and honors no ignore comment, and
+// semgrep reads no .semgrepignore, taking the factory's patterns as --exclude instead (semgrepExcludes). The sca check
+// always passes osv-scanner a --config, so no osv-scanner.toml beside a lockfile is read. The tenant checks' commands are
+// in the manifest.
 export const COMMANDS = {
-  secrets: ["gitleaks", "dir", ".", "--config", ".gitleaks.toml", "--no-banner", "--redact", "--report-format", "json"],
-  workflows: ["zizmor", "--offline", "--format", "json", "--no-progress", ".github/workflows"],
-  sast: ["semgrep", "scan", "--config", "p/default", "--error", "--metrics=off", "--json", "--quiet"],
+  secrets: ["gitleaks", "dir", ".", "--config", factoryFile(".gitleaks.toml"), "--ignore-gitleaks-allow", "--no-banner", "--redact", "--report-format", "json"],
+  workflows: ["zizmor", "--offline", "--no-config", "--no-ignores", "--format", "json", "--no-progress", ".github/workflows"],
+  sast: ["semgrep", "scan", "--config", "p/default", "--error", "--metrics=off", "--json", "--quiet", "--x-ignore-semgrepignore-files"],
   sca: ["osv-scanner", "scan", "source", "--format", "json"],
 } as const;
+
+/**
+ * The factory's .semgrepignore as semgrep --exclude arguments: each pattern line, without blank lines, comments or
+ * directives such as ":include .gitignore", which semgrep's own git-aware targeting covers. A negated pattern cannot be
+ * an --exclude, so the check fails on the first, with `.semgrepignore line <n>`. @requirement SPEC-001-R9
+ */
+export function semgrepExcludes(text: string): string[] {
+  const lines = text.split("\n").map((l) => l.replace(/\r$/, ""));
+  const negated = lines.findIndex((l) => l.startsWith("!"));
+  if (negated >= 0) throw new CheckFailure("sast", `.semgrepignore line ${negated + 1}`);
+  return lines.filter((l) => l.trim() !== "" && !l.startsWith("#") && !l.startsWith(":")).flatMap((p) => ["--exclude", p]);
+}
+
+// gitleaks reads a .gitleaksignore at the top of the directory it scans, whatever --gitleaks-ignore-path says, so the
+// secrets check refuses one there instead (SPEC-001-R2). A dangling symlink counts.
+const GITLEAKS_IGNORE = ".gitleaksignore";
+const present = (path: string): boolean => {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export interface AdvisoryGroup { ids: string[]; max_severity?: string }
 
@@ -511,7 +546,7 @@ export function deployTipId(deployed: string, remote: string | undefined): strin
 const MAIN = "refs/heads/main";
 const CANDIDATE = /^refs\/heads\/candidate\/.+$/;
 // A receipt field: one printable line with no control, format, line or paragraph separator, so it cannot end the summary fence or start a workflow command.
-const ONE_LINE = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]{1,200}$/u, SPEC_ID = /^SPEC-\d{3}-R\d+$/;
+const ONE_LINE = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]{1,200}$/u;
 
 /** Predicate types every receipt needs; gh verifies one per call. A later slice reads them from the policy. @requirement SPEC-001-R50 */
 export const RECEIPT_TYPES = ["https://slsa.dev/provenance/v1", "https://github.com/PaulDuvall/who-gets-the-keys/provenance/v2"] as const;
@@ -570,11 +605,15 @@ export function verifiedStatement(output: string, type: string, digest: string, 
 
 interface ReceiptRecord { commit: string; spec_ids: string[]; agent: string; model: string }
 
-/** The record for `commit` in a verified provenance/v2 predicate, if its fields are safe lines and its model is `not recorded` (owner decision D3). @requirement SPEC-001-R45 @requirement SPEC-001-R55 */
-export function receiptRecord(predicate: unknown, commit: string): ReceiptRecord | undefined {
+/**
+ * The record for `commit` in a verified provenance/v2 predicate, if its fields are safe lines, its spec IDs are
+ * requirement IDs of the manifest's pattern (SPEC-001-R241), and its model is `not recorded` (owner decision D3).
+ * @requirement SPEC-001-R45 @requirement SPEC-001-R55
+ */
+export function receiptRecord(predicate: unknown, commit: string, ids: IdMatcher): ReceiptRecord | undefined {
   const commits = (predicate as { commits?: unknown } | null)?.commits;
   return (Array.isArray(commits) ? (commits as Partial<Record<keyof ReceiptRecord, unknown>>[]) : []).find((r): r is ReceiptRecord => r?.commit === commit
-    && typeof r.agent === "string" && ONE_LINE.test(r.agent) && r.model === "not recorded" && Array.isArray(r.spec_ids) && r.spec_ids.every((id) => typeof id === "string" && SPEC_ID.test(id)));
+    && typeof r.agent === "string" && ONE_LINE.test(r.agent) && r.model === "not recorded" && Array.isArray(r.spec_ids) && r.spec_ids.every((id) => typeof id === "string" && ids.test(id)));
 }
 
 /** The seven lines the reviewer reads, from verified statements only. The agent can edit the signer, so SIGNED says so. @requirement SPEC-001-R55 */
@@ -904,13 +943,13 @@ export function floorFailure(tenant: Manifest, floors: Floors, protectedList: re
 }
 
 /**
- * The manifest check (SPEC-001-R239, R240): the manifest in `cwd`, then the floors beside it. @requirement SPEC-001-R239
- * @requirement SPEC-001-R240
+ * The manifest check (SPEC-001-R239, R240): the manifest in `cwd`, then the floors in the factory's checkout, `factory`,
+ * so a tenant cannot hold floors of its own (SPEC-001-R241). @requirement SPEC-001-R239 @requirement SPEC-001-R240
  */
-export function manifestCheck(cwd = "."): void {
+export function manifestCheck(cwd = ".", factory = FACTORY_ROOT): void {
   const read = fileIn(cwd);
   const tenant = readManifest(read);
-  const floors = floorsFields(json(read(FLOORS)));
+  const floors = floorsFields(json(fileIn(factory)(FLOORS)));
   if (typeof floors === "string") throw new CheckFailure("manifest", `${FLOORS} ${floors}`);
   const failure = floorFailure(tenant, floors, protectedPaths(read(tenant.protected_paths) ?? ""));
   if (failure !== undefined) throw new CheckFailure("manifest", failure);
@@ -1117,6 +1156,7 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   },
 
   secrets() {
+    if (present(GITLEAKS_IGNORE)) throw new CheckFailure("secrets", GITLEAKS_IGNORE);
     const dir = mkdtempSync(join(tmpdir(), "gitleaks-"));
     const report = join(dir, "report.json");
     try {
@@ -1144,11 +1184,12 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
       const findings = (r.stdout.trim().startsWith("[") ? JSON.parse(r.stdout) : []) as { ident: string }[];
       mustPass("workflows", r, first(findings.map((f) => f.ident)) ?? "zizmor error");
     }
-    const pipeline = readFileSync(".github/workflows/pipeline.yml", "utf8");
+    // The rules below judge the factory's own workflows, in its checkout; zizmor above judges the tenant's.
+    const pipeline = readFileSync(factoryFile(".github/workflows/pipeline.yml"), "utf8");
     if (pipelineCacheFinding(pipeline)) throw new CheckFailure("workflows", "deploy-cache");
     if (pipelineNpmFinding(pipeline)) throw new CheckFailure("workflows", "npm-run");
-    const triage = readFileSync(".github/workflows/issue-triage.yml", "utf8");
-    const replay = readFileSync(".github/workflows/scenarios.yml", "utf8");
+    const triage = readFileSync(factoryFile(".github/workflows/issue-triage.yml"), "utf8");
+    const replay = readFileSync(factoryFile(".github/workflows/scenarios.yml"), "utf8");
     for (const key of ["permissions", "env"]) {
       const a = jobBlock(triage, "triage", key);
       const b = jobBlock(replay, "b9-replay", key);
@@ -1183,14 +1224,15 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
       mustPass("iac", tool(["terraform", "fmt", "-check", "-recursive"], dir), dir);
       mustPass("iac", tool(["terraform", "init", "-backend=false", "-input=false", "-no-color"], dir), dir);
       mustPass("iac", tool(["terraform", "validate", "-no-color"], dir), dir);
-      const config = join(process.cwd(), ".tflint.hcl");
+      const config = factoryFile(".tflint.hcl");
       mustPass("iac", tool(["tflint", "--init", "--config", config], dir), dir);
       mustPass("iac", tool(["tflint", "--no-color", "--config", config], dir), dir);
     }
   },
 
   sast() {
-    const r = tool(COMMANDS.sast);
+    const ignore = factoryFile(".semgrepignore");
+    const r = tool([...COMMANDS.sast, ...semgrepExcludes(existsSync(ignore) ? readFileSync(ignore, "utf8") : "")]);
     if (r.status === 0) return;
     const results = (JSON.parse(r.stdout || "{}") as { results?: { check_id: string }[] }).results ?? [];
     mustPass("sast", r, first(results.map((x) => x.check_id)) ?? "semgrep error");
@@ -1199,8 +1241,7 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   sca() {
     const lockfiles = lockfilePaths().flatMap((l) => ["-L", l]);
     const toml = loadManifest().sca_exceptions;
-    const exceptions = existsSync(toml) ? ["--config", toml] : [];
-    if (exceptions.length > 0) {
+    if (existsSync(toml)) {
       const read = (path: string): string => {
         try {
           return existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -1222,11 +1263,19 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
         }
       }
     }
-    const r = tool([...COMMANDS.sca, ...exceptions, ...lockfiles]);
-    if (r.status === 0) return;
-    const parsed = JSON.parse(r.stdout || "{}") as { results?: { packages?: { groups?: AdvisoryGroup[] }[] }[] };
-    const groups = (parsed.results ?? []).flatMap((x) => (x.packages ?? []).flatMap((p) => p.groups ?? []));
-    mustPass("sca", r, topAdvisory(groups) ?? "osv-scanner error");
+    // Always one --config: the exceptions file, or an empty one, so osv-scanner reads no osv-scanner.toml that a tenant
+    // puts beside a lockfile, which would ignore an advisory with no expiry and no evidence (SPEC-001-R10).
+    const empty = mkdtempSync(join(tmpdir(), "osv-config-"));
+    try {
+      writeFileSync(join(empty, "osv-scanner.toml"), "");
+      const r = tool([...COMMANDS.sca, "--config", existsSync(toml) ? toml : join(empty, "osv-scanner.toml"), ...lockfiles]);
+      if (r.status === 0) return;
+      const parsed = JSON.parse(r.stdout || "{}") as { results?: { packages?: { groups?: AdvisoryGroup[] }[] }[] };
+      const groups = (parsed.results ?? []).flatMap((x) => (x.packages ?? []).flatMap((p) => p.groups ?? []));
+      mustPass("sca", r, topAdvisory(groups) ?? "osv-scanner error");
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
   },
 
   trace() {
@@ -1264,24 +1313,25 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
     if (software) throw new CheckFailure("signatures", `approver key is not a security key: ${software.principal}`);
   },
 
+  // Factory-own (SPEC-001-R13): the practices, the slide snapshot and the scenarios are the factory's, in its checkout.
   async slides() {
     const { parse } = await import("yaml");
-    const practices = parse(readFileSync("practices.yaml", "utf8")) as {
+    const practices = parse(readFileSync(factoryFile("practices.yaml"), "utf8")) as {
       source: { snapshot: string; sha256: string };
       practices: { id: string; slides: (number | string)[]; enforced_by: string[]; files: string[] }[];
     };
-    const body = snapshotBody(readFileSync(practices.source.snapshot, "utf8"));
+    const body = snapshotBody(readFileSync(factoryFile(practices.source.snapshot), "utf8"));
     if (sha256(body) !== practices.source.sha256) throw new CheckFailure("slides", "snapshot hash");
     const slides = slideNumbers(body);
     for (const p of practices.practices) {
       const missing = p.slides.find((s) => !slides.has(String(s)));
       if (missing !== undefined) throw new CheckFailure("slides", `${p.id} slide ${missing}`);
     }
-    const scenarios = (parse(readFileSync("scenarios/scenarios.yaml", "utf8")) as { scenarios: { id: string }[] }).scenarios;
+    const scenarios = (parse(readFileSync(factoryFile("scenarios/scenarios.yaml"), "utf8")) as { scenarios: { id: string }[] }).scenarios;
     const enforced = new Set(practices.practices.flatMap((p) => p.enforced_by));
     const orphan = scenarios.find((s) => !enforced.has(s.id));
     if (orphan) throw new CheckFailure("slides", `${orphan.id} has no practice`);
-    const absent = practices.practices.flatMap((p) => p.files).find((f) => !existsSync(f));
+    const absent = practices.practices.flatMap((p) => p.files).find((f) => !existsSync(factoryFile(f)));
     if (absent !== undefined) throw new CheckFailure("slides", absent);
   },
 
@@ -1366,7 +1416,7 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
       if (!statement) throw new CheckFailure("receipt", `missing ${type}`);
       return statement;
     });
-    const record = receiptRecord(verified[1]?.predicate, pin.sha), san = verified[1]?.certificate["subjectAlternativeName"];
+    const record = receiptRecord(verified[1]?.predicate, pin.sha, idMatcher(loadManifest())), san = verified[1]?.certificate["subjectAlternativeName"];
     if (!record) throw new CheckFailure("receipt", `missing ${RECEIPT_TYPES[1]}`);
     const lines = receiptLines(artifact, digest, record, typeof san === "string" ? san : "", verified.length);
     process.stdout.write(`${lines.join("\n")}\n`);
@@ -1377,7 +1427,8 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
     const plan = JSON.parse(readFileSync(planJson, "utf8")) as Parameters<typeof destructiveChanges>[0];
     const address = first(destructiveChanges(plan));
     if (address === undefined) return;
-    const approvers = existsSync("approvers.txt") ? readFileSync("approvers.txt", "utf8") : "";
+    const file = loadManifest().approvers;
+    const approvers = existsSync(file) ? readFileSync(file, "utf8") : "";
     if (approvers === "" || !verifySigned("HEAD", approvers)) throw new CheckFailure("irreversible", address);
   },
 
@@ -1418,4 +1469,15 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await main(process.argv.slice(2));
+// Run only when Node started this file. Compare real paths: import.meta.url is percent-encoded and resolves links, and
+// process.argv[1] does neither, so comparing the URL with "file://" and the argument ran nothing, and exited 0, for a
+// checkout path with a space, a link or a non-ASCII character.
+const startedAsProgram = (): boolean => {
+  const arg = process.argv[1];
+  try {
+    return arg !== undefined && realpathSync(arg) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+if (startedAsProgram()) process.exitCode = await main(process.argv.slice(2));

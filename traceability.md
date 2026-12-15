@@ -13,21 +13,21 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-014-R5 | `test/export.acceptance.test.ts` | test, mutation | — |
 | SPEC-014-R6 | `test/export.performance.test.ts` | test | — |
 | SPEC-014-R7 | `test/export.acceptance.test.ts` | test, mutation | — |
-| SPEC-001-R1 | `test/checks.test.ts` | checks (runner) | — |
-| SPEC-001-R2 | `test/checks.test.ts` | secrets | — |
+| SPEC-001-R1 | `test/checks.test.ts`, `test/two-roots.test.ts` | checks (runner) | — |
+| SPEC-001-R2 | `test/checks.test.ts`, `test/two-roots.test.ts` | secrets | — |
 | SPEC-001-R3 | `test/checks.test.ts` | allowlist | — |
-| SPEC-001-R4 | `test/checks.test.ts` | workflows | — |
+| SPEC-001-R4 | `test/checks.test.ts`, `test/two-roots.test.ts` | workflows | — |
 | SPEC-001-R5 | `test/checks.test.ts` | install | — |
 | SPEC-001-R6 | `test/checks.test.ts` | lint | — |
 | SPEC-001-R7 | `test/checks.test.ts` | typecheck | — |
-| SPEC-001-R8 | `test/checks.test.ts` | iac | — |
-| SPEC-001-R9 | `test/checks.test.ts` | sast | — |
-| SPEC-001-R10 | `test/checks.test.ts` | sca | — |
+| SPEC-001-R8 | `test/checks.test.ts`, `test/two-roots.test.ts` | iac | — |
+| SPEC-001-R9 | `test/checks.test.ts`, `test/two-roots.test.ts` | sast | — |
+| SPEC-001-R10 | `test/checks.test.ts`, `test/two-roots.test.ts` | sca | — |
 | SPEC-001-R233 | `test/sca-exceptions.test.ts` | sca | — |
 | SPEC-001-R234 | `test/sca-exceptions.test.ts` | sca | — |
 | SPEC-001-R11 | `test/checks.test.ts` | trace | — |
 | SPEC-001-R12 | `test/checks.test.ts`, `test/signatures.test.ts` | signatures | — |
-| SPEC-001-R13 | `test/checks.test.ts` | slides | — |
+| SPEC-001-R13 | `test/checks.test.ts`, `test/two-roots.test.ts` | slides | — |
 | SPEC-001-R14 | `test/checks.test.ts` | ratchet | — |
 | SPEC-001-R15 | `test/checks.test.ts`, `test/test-check.test.ts` | test | — |
 | SPEC-001-R16 | `test/checks.test.ts` | mutation | — |
@@ -106,7 +106,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-001-R238 | `test/issue-triage.test.ts` | test, workflows | — |
 | SPEC-001-R239 | `test/manifest.test.ts` | test, manifest | — |
 | SPEC-001-R240 | `test/manifest.test.ts` | test, manifest | — |
-| SPEC-001-R241 | `test/manifest.test.ts` | test, trace, task, scope | — |
+| SPEC-001-R241 | `test/manifest.test.ts`, `test/two-roots.test.ts` | test, trace, task, scope | — |
 | SPEC-001-R242 | `test/split-stacks.test.ts` | test | — |
 | SPEC-001-R230 | `test/hook.test.ts` | test | — |
 | SPEC-002-R1 | `test/video.test.ts` | test | — |

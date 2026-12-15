@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
-  CheckFailure, FLOORS, MANIFEST, ORDER, exportsOf, floorFailure, floorsFields, idMatcher, loadManifest, manifestFields, protectedPaths, readManifest, requirementIds, reservedPaths, scopeCheck,
+  CheckFailure, FLOORS, MANIFEST, ORDER, exportsOf, floorFailure, floorsFields, idMatcher, loadManifest, manifestCheck, manifestFields, protectedPaths, readManifest, requirementIds, reservedPaths, scopeCheck,
   signatureId, taskCheck, traceCheck, type Manifest,
 } from "../scripts/checks.ts";
 import { agentPrompt, commitMessage, editRules, scopeRefusal } from "../scripts/ci/producer.ts";
@@ -293,14 +293,25 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
     };
     mkdirSync(join(dir, "specs"));
     expect(run({})).toEqual([1, "CHECK manifest FAILED: tenant.json unreadable\n"]);
-    expect(run({ [MANIFEST]: TENANT_TEXT })).toEqual([1, "CHECK manifest FAILED: floors.json unreadable\n"]);
-    expect(run({ [FLOORS]: read(FLOORS) })).toEqual([1, "CHECK manifest FAILED: floor protected_paths tenant.json\n"]);
+    // The floors come from the factory's checkout, beside scripts/checks.ts, so a floors.json in the tenant changes nothing (SPEC-001-R241).
+    expect(run({ [MANIFEST]: TENANT_TEXT, [FLOORS]: JSON.stringify({ ...good, protected_paths: [] }) })).toEqual([1, "CHECK manifest FAILED: floor protected_paths tenant.json\n"]);
     expect(run({ "specs/protected-paths.txt": "tenant.json\ntasks/\n.github/\n" })).toEqual([0, ""]);
     expect(run({ [MANIFEST]: JSON.stringify(changed({ "thresholds.mutation_break": 90 })) })).toEqual([1, "CHECK manifest FAILED: floor thresholds.mutation_break 95\n"]);
-    expect(run({ [MANIFEST]: JSON.stringify(changed({ "checks.mutation": undefined })) })).toEqual([1, "CHECK manifest FAILED: floor tenant_checks mutation\n"]);
-    // A tenant check the manifest leaves out and the floors do not require passes without running.
-    expect(run({ [FLOORS]: JSON.stringify({ ...good, tenant_checks: ["install"] }) })).toEqual([0, ""]);
+    expect(run({ [FLOORS]: JSON.stringify({ ...good, tenant_checks: ["install"] }), [MANIFEST]: JSON.stringify(changed({ "checks.mutation": undefined })) }))
+      .toEqual([1, "CHECK manifest FAILED: floor tenant_checks mutation\n"]);
+    // A tenant check the manifest leaves out passes without running; the manifest check is what fails it while the floors require it.
     expect(run({}, "mutation")).toEqual([0, ""]);
+    const factory = tempDir("manifest-factory-");
+    const withFloors = (text: string | undefined) => {
+      if (text === undefined) rmSync(join(factory, FLOORS), { force: true });
+      else writeFileSync(join(factory, FLOORS), text);
+      return () => manifestCheck(dir, factory);
+    };
+    expect(withFloors(undefined)).toThrow(new CheckFailure("manifest", "floors.json unreadable"));
+    expect(withFloors("[]")).toThrow(new CheckFailure("manifest", "floors.json unreadable"));
+    expect(withFloors(JSON.stringify({ ...good, version: 2 }))).toThrow(new CheckFailure("manifest", "floors.json version"));
+    expect(withFloors(read(FLOORS))).toThrow(new CheckFailure("manifest", "floor tenant_checks mutation"));
+    expect(withFloors(JSON.stringify({ ...good, tenant_checks: ["install"] }))).not.toThrow();
     expect(run({ [MANIFEST]: JSON.stringify(changed({ "specs.dir": "specs" })) }, "allowlist")).toEqual([1, "CHECK manifest FAILED: tenant.json specs.dir\n"]);
   }, SLOW);
 
