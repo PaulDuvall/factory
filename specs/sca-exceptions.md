@@ -22,8 +22,6 @@ Both files change together, in one approver-signed commit. A renewal re-runs eve
 | GHSA-rwrf-2pqf-9j8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
 | GHSA-5h93-6whr-6q8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 5.9 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
 | GHSA-qx49-fqc8-xw99 | mcp 1.29.0, `scripts/ci/requirements.txt`, checked 2026-11-20 | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
-| GHSA-xcq7-p3pf-p88h | opentelemetry-api 1.37.0, `scripts/ci/requirements.txt` | 5.3 | 1.45.1 | semgrep requires `~=1.37.0` | No: `from_header` never runs | 2027-01-13 |
-| GHSA-mf5v-w3w3-f6cg | opentelemetry-api 1.37.0, `scripts/ci/requirements.txt` | 5.3 | 1.45.2 | semgrep requires `~=1.37.0` | No: `extract` never runs | 2027-01-13 |
 | GHSA-c859-jr93-m5j4 | minimatch 10.2.6, `package-lock.json`, checked 2026-12-13 | 5.4 | 11.0.8 | Stryker requires `~10.2.4` | No: `escape()` never runs | 2027-01-13 |
 | GHSA-53pm-wgxf-c6qf | wcmatch 8.5.2, `scripts/ci/requirements.txt`, checked 2026-12-13 | 5.9 | 11.2 | semgrep requires `~=8.3` | No: at most two `*` in one segment; slowest match 1.8 ms | 2027-01-13 |
 
@@ -109,6 +107,19 @@ Environment: `main` at `e0b5e6d`, OSV-Scanner 2.7.0, semgrep 1.181.0 with wcmatc
 | The build job's steps, run locally | `function.zip` holds 3 files: `export.js`, `handler.js` and `package.json` |
 | `node scripts/checks.ts sca` with this file's `specs/sca-exceptions.toml`, on the updated lockfile | Passes, with no unused ignore |
 
+## Changes on 2026-12-16
+
+Environment: `main` at `d6a4b01`, OSV-Scanner 2.7.0, in a cloud session. Two exceptions are removed because no lockfile reaches their advisories.
+
+| Check | Result |
+|---|---|
+| `osv-scanner scan source --format json` with an empty `--config`, over the check's five lockfiles | Nine advisories, each still excepted here: zod GHSA-mrhx-c7xc-m3w5; minimatch GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4; mcp GHSA-5h93-6whr-6q8j, GHSA-84m7-p3x7-pcfv, GHSA-qx49-fqc8-xw99, GHSA-rwrf-2pqf-9j8j and GHSA-w4fh-qvv9-3v23; wcmatch GHSA-53pm-wgxf-c6qf. Neither opentelemetry advisory |
+| `scripts/ci/requirements.txt` | `opentelemetry-api==1.45.3`, since `421f418` (2026-12-13, semgrep 1.189.0) |
+| https://api.osv.dev/v1/vulns/GHSA-xcq7-p3pf-p88h and `.../GHSA-mf5v-w3w3-f6cg`, read 2026-12-16 | Not withdrawn. Fixed in opentelemetry-api 1.45.1 and 1.45.2, both below 1.45.3 |
+| `node scripts/checks.ts sca` with this file's `specs/sca-exceptions.toml` | Passes |
+
+The sections and summary rows of GHSA-xcq7-p3pf-p88h and GHSA-mf5v-w3w3-f6cg are removed; their history stays in `docs/notes/sca-mf5v.md` and `docs/notes/sca-renewal-2026-11-08.md`. The 2026-12-13 change above reported no unused ignore before `421f418` landed; the check does not surface OSV-Scanner's unused-ignore notice, so these two were not flagged.
+
 ## GHSA-mrhx-c7xc-m3w5: zod 3.25.76
 
 | | |
@@ -192,30 +203,6 @@ Environment: `main` at `e0b5e6d`, OSV-Scanner 2.7.0, semgrep 1.181.0 with wcmatc
 | If this is wrong | An OAuth credential could reach another authorization server. The checks job holds none to send: it has only `contents: read`, persists no Git credentials and references no secret (`.github/workflows/pipeline.yml`) |
 | Ends when | As GHSA-84m7-p3x7-pcfv |
 | Log | 2026-11-19: OSV published it at 22:45 UTC (https://api.osv.dev/v1/vulns/GHSA-qx49-fqc8-xw99). 2026-11-20: the candidate run 44804762012 of `b0fab2e`, a docs change, failed sca at 19:44 UTC. First listed, until 2027-01-13, with the others |
-
-## GHSA-xcq7-p3pf-p88h: opentelemetry-api 1.37.0
-
-| | |
-|---|---|
-| What | opentelemetry-api 1.37.0 in `scripts/ci/requirements.txt`. "Unbounded tracestate parsing": `TraceState.from_header` parses an inbound `tracestate` header in quadratic time, so one long header can hold a CPU for seconds. Fixed in 1.45.1 |
-| Needs | An attacker's `tracestate` header passed to `propagate.extract` |
-| Why not fixed | semgrep, from 1.181.0 through 1.185.0, requires opentelemetry-api, -sdk and -exporter-otlp-proto-http `~=1.37.0`, below 1.38 |
-| Why not reached | semgrep uses opentelemetry only to trace itself. `semgrep scan` serves no HTTP. semgrep 1.181.0 calls `propagate.extract` only in `Telemetry.extract()` (`semgrep/telemetry.py`), which runs only when `--trace` is on, and the sast check never passes it. The Python probe found that `from_header` never ran |
-| If this is wrong | A sast run could slow down until its job times out. That fails closed |
-| Ends when | A semgrep release allows opentelemetry 1.45.1 or later |
-| Log | 2026-10-23: first listed, until 2026-11-22 (`8c31332`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
-
-## GHSA-mf5v-w3w3-f6cg: opentelemetry-api 1.37.0
-
-| | |
-|---|---|
-| What | opentelemetry-api 1.37.0 in `scripts/ci/requirements.txt`. "Denial of service through quadratic-time traceparent parsing": `TraceContextTextMapPropagator.extract()` backtracks in quadratic time on a crafted `traceparent`. Fixed in 1.45.2 |
-| Needs | An attacker's `traceparent`, with an embedded newline, reaching that propagator |
-| Why not fixed | As GHSA-xcq7-p3pf-p88h |
-| Why not reached | semgrep's only call is in `Telemetry.extract()`, which runs only with `--trace`, and then builds the `traceparent` from two of its own environment variables, `SEMGREP_TRACE_PARENT_TRACE_ID` and `SEMGREP_TRACE_PARENT_SPAN_ID`, never from a scanned file. The Python probe found that `TraceContextTextMapPropagator.extract` never ran |
-| If this is wrong | As GHSA-xcq7-p3pf-p88h |
-| Ends when | A semgrep release allows opentelemetry 1.45.2 or later |
-| Log | 2026-11-13: GitHub published it at 16:43 UTC and OSV had it by 17:00, after the candidate run of `79f0f06` passed sca at about 16:53. It failed `main`'s sca at 19:10. Listed by the owner's hand-signed `a6de08a` until 2026-12-08 (`docs/notes/sca-mf5v.md`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
 
 ## GHSA-c859-jr93-m5j4: minimatch 10.2.6
 
