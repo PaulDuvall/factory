@@ -26,17 +26,6 @@ Expires: 2027-01-13, 60 days after the 2026-11-14 re-check, as the owner chose o
 """
 
 [[IgnoredVulns]]
-id = "GHSA-xcq7-p3pf-p88h"
-ignoreUntil = 2027-01-13T00:00:00Z
-reason = """
-What: opentelemetry-api 1.37.0 in scripts/ci/requirements.txt. TraceState.from_header parses an inbound tracestate header in quadratic time, so one long header can hold a CPU for seconds. Fixed in 1.45.1.
-Why not fixed: semgrep requires opentelemetry-api, -sdk and -exporter-otlp-proto-http ~=1.37.0, below 1.38, from 1.181.0, our pin, through 1.185.0, the latest on PyPI on 2026-11-14.
-Why not reached: the flaw needs an attacker's tracestate header passed to propagate.extract. semgrep scan serves no HTTP, and calls extract only with --trace, which the sast check never passes. In a full sast run on 2026-11-14, from_header never ran.
-Evidence: specs/sca-exceptions.md, section GHSA-xcq7-p3pf-p88h. CI toolchain only; not in the Lambda artifact.
-Expires: 2027-01-13, 60 days after the 2026-11-14 re-check, as the owner chose on 2026-11-14.
-"""
-
-[[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2027-01-13T00:00:00Z
 reason = """
@@ -77,17 +66,6 @@ What: mcp 1.29.0 in scripts/ci/requirements.txt. An MCP client over HTTP follows
 Why not fixed: semgrep, which the sast check runs, requires exactly mcp==1.29.0 from 1.181.0, our pin, through 1.185.0, the latest on PyPI on 2026-11-14.
 Why not reached: the flaw needs an MCP client connecting over HTTP. The sast check runs semgrep scan, which opens no MCP connection. In a full sast run on 2026-11-14, no mcp function ran after import, and none of mcp's client or transport code ran at all.
 Evidence: specs/sca-exceptions.md, section GHSA-5h93-6whr-6q8j. CI toolchain only; not in the Lambda artifact.
-Expires: 2027-01-13, 60 days after the 2026-11-14 re-check, as the owner chose on 2026-11-14.
-"""
-
-[[IgnoredVulns]]
-id = "GHSA-mf5v-w3w3-f6cg"
-ignoreUntil = 2027-01-13T00:00:00Z
-reason = """
-What: opentelemetry-api 1.37.0 in scripts/ci/requirements.txt. TraceContextTextMapPropagator.extract backtracks in quadratic time on a crafted traceparent value, holding a CPU. Fixed in 1.45.2.
-Why not fixed: semgrep requires opentelemetry-api ~=1.37.0, below 1.38, from 1.181.0, our pin, through 1.185.0, the latest on PyPI on 2026-11-14.
-Why not reached: semgrep calls extract only with --trace, and then on a traceparent it builds from two of its own environment variables, never from a scanned file. The sast check never passes --trace. In a full sast run on 2026-11-14, extract never ran.
-Evidence: specs/sca-exceptions.md, section GHSA-mf5v-w3w3-f6cg. CI toolchain only; not in the Lambda artifact.
 Expires: 2027-01-13, 60 days after the 2026-11-14 re-check, as the owner chose on 2026-11-14.
 """
 
