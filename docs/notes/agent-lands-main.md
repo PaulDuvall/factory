@@ -2,7 +2,7 @@
 
 Staged in `proposals/agent-lands-main/`. It lands as one approver-signed commit, with `scripts/bootstrap/land.sh proposals/agent-lands-main`, because it changes `CLAUDE.md`.
 
-**Withdrawn on 2026-12-16 by the owner; the staged files are deleted.** Its `CLAUDE.proposed.md` was copied from who-gets-the-keys before the factory copy of 2026-12-13, so landing it would have undone the factory rename, the manifest check and later rules. The owner's standing permission of 2026-12-14 for the agent to push its own passing commits to `main` covers what it was for.
+**Withdrawn on 2026-12-16 by the owner; the staged files are deleted.** Its `CLAUDE.proposed.md` was copied from who-gets-the-keys before the factory copy of 2026-12-13, so landing it would have undone the factory rename, the manifest check and later rules. The owner's standing permission of 2026-12-13 for the agent to push its own passing commits to `main` covers what it was for.
 
 ## The owner's decision, 2026-11-20
 
