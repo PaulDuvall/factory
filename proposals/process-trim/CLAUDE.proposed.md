@@ -67,7 +67,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 ## Batches
 
 - Tracer first: build the smallest working form, in the tenant where possible, and list each rule it loosens in its notes. Then tighten one rule per batch. Design for no tenant or case that does not exist yet (owner, 2026-12-15).
-- One batch per backlog item, in `proposals/<batch>/` with its `LAND.txt`, staged by an agent commit. Notes go in `docs/notes/<batch>.md`.
+- One batch per backlog item, in `proposals/<batch>/` with its `LAND.txt`, staged by an agent commit. Notes go in `docs/notes/<batch>.md`. Its `LAND.txt` has one `message:` line and at least one `spec:` line, or `land.sh` stops before the review.
 - When several batches change the same protected file, build each later batch's staged copy on top of the earlier batch's staged copy, so it carries both changes, and give the later `LAND.txt` a `requires:` line naming text that only the earlier batch adds. `land.sh` then refuses the later batch until the earlier one has landed, and warns "Changed since by" when it does. Answer yes when it reports that the staged copy keeps every line those commits added, or that they added no lines and the diff shows nothing removed; otherwise answer no.
 - A `requires:` line must not quote text the batch removes.
 - Staged copies keep their file mode. Write protected copies with python or the Write tool, never `cp`; both create mode 644, so give an executable copy `chmod 755` before `git add`, and check modes with `git ls-files -s`. Stage `CLAUDE.md` as `CLAUDE.proposed.md`, so no session loads it as a nested memory file.

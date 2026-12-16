@@ -4,4 +4,5 @@
 # workflows, Terraform, hooks and bootstrap scripts, and makes owner commands fail safe. No spec, check or workflow
 # changes, so main's sandbox deploy is skipped (SPEC-001-R232). Batch notes: docs/notes/process-trim.md.
 message: docs: tracer first, behavior-only spec rows, preflight and review only where they pay (owner, 2026-12-15)
+spec: SPEC-001-R213
 move: CLAUDE.proposed.md CLAUDE.md

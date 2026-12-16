@@ -21,3 +21,5 @@ Owner choices of 2026-12-15: "Tracer, then trim", after the estimate of 25 to 45
 ## Preflight and review
 
 None, by the rule this batch adds: it moves one Markdown file. No test or script reads CLAUDE.md's text; the secrets check passed on the staged tree.
+
+The owner's first `land.sh` run stopped on 2026-12-16: `LAND.txt has no spec line`. `land.sh` needs at least one. The batch now names SPEC-001-R213, the preflight that other batches rely on; the CLAUDE.md change of 2026-11-16, `1b89747`, named SPEC-001-R12. The staged CLAUDE.md gains one sentence, so the agent checks this before it stages a batch.

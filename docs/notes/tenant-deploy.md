@@ -4,6 +4,10 @@ Date: 2026-12-15. The owner chose "Tracer, then trim": the tenant `PaulDuvall/fa
 
 **On hold since 2026-12-15, by the owner's choice "Hold off AWS".** The tenant stopped after step 1, at checks, build and attest. Its deploy job was removed again, `tenant.json` says `deploy` `none`, and the deploy role's trust is unchanged. The factory batch `proposals/tenant-deploy/` stays staged, not landed, for when AWS is back in scope. The tenant keeps its `sandbox` environment, with the owner as reviewer and `main` only, and holds no AWS secret.
 
+## Spec line
+
+No SPEC-001 row says which workflow the deploy role trusts. `LAND.txt` names SPEC-001-R28, the B9 row that requires the deploy role to refuse a token from any other workflow: the nearest row, added on 2026-12-16 after `land.sh` refused the process-trim batch for lacking a spec line. When the hold ends, a behavior row for the trust is the cleaner fix.
+
 ## What happened
 
 | Commit or run | What |

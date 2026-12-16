@@ -4,5 +4,6 @@
 # its own trust, so after landing the owner applies infra/factory as break-glass. This repository's deploy job runs
 # only in who-gets-the-keys, so nothing here deploys. Batch notes: docs/notes/tenant-deploy.md.
 message: infra: the sandbox deploy role trusts the tenant factory-tenant-export (owner, 2026-12-15)
+spec: SPEC-001-R28
 move: infra/factory/iam.tf infra/factory/iam.tf
 move: infra/factory/variables.tf infra/factory/variables.tf
