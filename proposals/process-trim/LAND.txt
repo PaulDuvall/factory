@@ -1,0 +1,7 @@
+# Owner choices of 2026-12-15, "Tracer, then trim" and "Hold off AWS": the tenant reached 16 passing checks in
+# 7 minutes with loosened rules, while vrf-1 took 5 hours with the full process. CLAUDE.md now makes tracers the
+# default, keeps new spec rows to behavior and failure lines, limits the agent's preflight and review to check code,
+# workflows, Terraform, hooks and bootstrap scripts, and makes owner commands fail safe. No spec, check or workflow
+# changes, so main's sandbox deploy is skipped (SPEC-001-R232). Batch notes: docs/notes/process-trim.md.
+message: docs: tracer first, behavior-only spec rows, preflight and review only where they pay (owner, 2026-12-15)
+move: CLAUDE.proposed.md CLAUDE.md
