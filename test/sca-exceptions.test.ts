@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { expiryWarnings, scaExceptions } from "../scripts/checks.ts";
+import { expiryWarnings, scaExceptions, unusedExceptions } from "../scripts/checks.ts";
 
 // Written out here, not imported, so a label dropped from the code fails these tests.
 const LABELS = ["What", "Why not fixed", "Why not reached", "Evidence", "Expires"];
@@ -22,7 +22,7 @@ afterAll(() => {
 
 // Runs `node scripts/checks.ts sca` in a temporary directory. The osv-scanner stand-in passes and leaves a marker,
 // so a test can tell whether the check reached it.
-function runSca(files: Record<string, string>, summaryPath?: string) {
+function runSca(files: Record<string, string>, summaryPath?: string, osvStderr = "", osvStatus = 0) {
   const dir = mkdtempSync(join(tmpdir(), "sca-exceptions-"));
   dirs.push(dir);
   mkdirSync(join(dir, "specs"));
@@ -33,7 +33,8 @@ function runSca(files: Record<string, string>, summaryPath?: string) {
     if (text === "<directory>") mkdirSync(join(dir, name));
     else writeFileSync(join(dir, name), text);
   }
-  writeFileSync(join(dir, "bin", "osv-scanner"), `#!/bin/sh\n: > "${join(dir, "osv-ran")}"\nexit 0\n`);
+  writeFileSync(join(dir, "osv-stderr"), osvStderr);
+  writeFileSync(join(dir, "bin", "osv-scanner"), `#!/bin/sh\n: > "${join(dir, "osv-ran")}"\ncat "${join(dir, "osv-stderr")}" >&2\nexit ${osvStatus}\n`);
   chmodSync(join(dir, "bin", "osv-scanner"), 0o755);
   const summary = summaryPath ?? join(dir, "summary.md");
   if (summaryPath === undefined) writeFileSync(summary, "");
@@ -52,6 +53,23 @@ function runSca(files: Record<string, string>, summaryPath?: string) {
 }
 
 const inDays = (days: number): string => new Date(Math.floor(Date.now() / 1000) * 1000 + days * 86_400_000).toISOString().replace(".000Z", "Z");
+
+// The end of OSV-Scanner 2.7.0's standard error for this repository on 2026-12-16, two reasons shortened, before the
+// two opentelemetry exceptions were removed. The reason text is free, so one line of it imitates the notice.
+const OSV_STDERR = [
+  "Starting filesystem walk for root: /",
+  "Scanned /home/user/factory/package-lock.json file and found 324 packages",
+  "GHSA-c859-jr93-m5j4 and 1 alias have been filtered out because: What: minimatch 10.2.6 in package-lock.json.",
+  "specs/sca-exceptions.toml has unused ignores:",
+  " - GHSA-c859-jr93-m5j4",
+  "Expires: 2027-01-13, with the other exceptions, so one renewal re-checks them all.",
+  "",
+  "Filtered 9 vulnerabilities from output",
+  "specs/sca-exceptions.toml has unused ignores:",
+  " - GHSA-xcq7-p3pf-p88h",
+  " - GHSA-mf5v-w3w3-f6cg",
+  "",
+].join("\n");
 
 describe("SPEC-001 sca exceptions", () => {
   it("SPEC-001-R234 accepts this repository's exceptions file and its evidence log, with LF or CRLF line ends", () => {
@@ -168,5 +186,42 @@ describe("SPEC-001 sca exceptions", () => {
     );
     expect([missing.status, missing.stdout]).toEqual([0, ""]);
     expect(missing.stderr).toContain("could not append the warnings to the run summary");
+  });
+
+  it("SPEC-001-R233 reads the IDs OSV-Scanner reports unused from its last notice, and only the file's own", () => {
+    const config = "specs/sca-exceptions.toml";
+    const all = ["GHSA-c859-jr93-m5j4", "GHSA-xcq7-p3pf-p88h", "GHSA-mf5v-w3w3-f6cg"];
+    expect(unusedExceptions(OSV_STDERR, config, all)).toEqual(["GHSA-xcq7-p3pf-p88h", "GHSA-mf5v-w3w3-f6cg"]);
+    expect(unusedExceptions(OSV_STDERR, config, ["GHSA-mf5v-w3w3-f6cg"])).toEqual(["GHSA-mf5v-w3w3-f6cg"]);
+    expect(unusedExceptions(OSV_STDERR.replaceAll("\n", "\r\n"), config, all)).toEqual(["GHSA-xcq7-p3pf-p88h", "GHSA-mf5v-w3w3-f6cg"]);
+    const absolute = OSV_STDERR.replaceAll(`${config} has`, `${join(process.cwd(), config)} has`);
+    expect(unusedExceptions(absolute, config, all)).toEqual(["GHSA-xcq7-p3pf-p88h", "GHSA-mf5v-w3w3-f6cg"]);
+    expect(unusedExceptions(OSV_STDERR, "other.toml", all)).toEqual([]);
+    expect(unusedExceptions("Filtered 9 vulnerabilities from output\n", config, all)).toEqual([]);
+    expect(unusedExceptions(`${config} has unused ignores:\n - GHSA-a\n - GHSA-a\nnot an ID line\n - GHSA-b\n`, config, ["GHSA-a", "GHSA-b"])).toEqual(["GHSA-a"]);
+  });
+
+  it("SPEC-001-R233 warns for each unused exception on standard error and in the run summary, and passes", () => {
+    const later = inDays(30);
+    const files = {
+      "specs/sca-exceptions.toml": toml(entry("GHSA-used", later), entry("GHSA-gone", later)),
+      "specs/sca-exceptions.md": evidence("GHSA-used", "GHSA-gone"),
+    };
+    const notice = "specs/sca-exceptions.toml has unused ignores:\n - GHSA-gone\n - GHSA-not-an-entry\n";
+    const r = runSca(files, undefined, notice);
+    expect([r.status, r.stdout, r.osvRan]).toEqual([0, "", true]);
+    expect(r.stderr).toBe("CHECK sca WARNING: GHSA-gone unused\n");
+    expect(r.summary).toContain("## sca exceptions that OSV-Scanner did not use");
+    expect(r.summary).toContain("CHECK sca WARNING: GHSA-gone unused");
+    const quiet = runSca(files, undefined, "Filtered 2 vulnerabilities from output\n");
+    expect([quiet.status, quiet.stderr, quiet.summary]).toEqual([0, "", ""]);
+    const failed = runSca(files, undefined, notice, 1);
+    expect([failed.status, failed.stdout]).toEqual([1, "CHECK sca FAILED: osv-scanner error\n"]);
+    expect(failed.stderr.startsWith("CHECK sca WARNING: GHSA-gone unused\n")).toBe(true);
+    const unwritable = runSca(files, join(tmpdir(), "no-such-directory-for-sca", "summary.md"), notice);
+    expect([unwritable.status, unwritable.stdout]).toEqual([0, ""]);
+    expect(unwritable.stderr).toBe("CHECK sca WARNING: GHSA-gone unused\nsca: could not append the warnings to the run summary\n");
+    const noFile = runSca({}, undefined, notice);
+    expect([noFile.status, noFile.stdout, noFile.stderr, noFile.osvRan]).toEqual([0, "", "", true]);
   });
 });

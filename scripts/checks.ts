@@ -368,6 +368,29 @@ export function expiryWarnings(entries: readonly ScaException[], now: Date, days
     .map((e) => `CHECK sca WARNING: ${e.id} ${Date.parse(e.ignoreUntil) <= now.getTime() ? "expired" : "expires"} ${e.ignoreUntil.slice(0, 10)}`);
 }
 
+/**
+ * The exceptions OSV-Scanner did not use: the ` - <ID>` lines right after its last line `<config> has unused ignores:`,
+ * where `<config>` is the path given to `--config` or that path made absolute. Only IDs of `ids`, the exceptions file's
+ * own entries, count, because OSV-Scanner also echoes every reason, which is free text.
+ * @requirement SPEC-001-R233
+ */
+export function unusedExceptions(stderr: string, config: string, ids: readonly string[]): string[] {
+  const lines = stderr.split(/\r?\n/);
+  const headers = new Set([config, resolve(config)].map((c) => `${c} has unused ignores:`));
+  let at = -1;
+  lines.forEach((line, i) => {
+    if (headers.has(line)) at = i;
+  });
+  const unused: string[] = [];
+  if (at < 0) return unused;
+  for (const line of lines.slice(at + 1)) {
+    const id = /^ - (\S+)$/.exec(line)?.[1];
+    if (id === undefined) break;
+    if (ids.includes(id) && !unused.includes(id)) unused.push(id);
+  }
+  return unused;
+}
+
 export const lowered = (current: number, parent: number): boolean => current < parent;
 
 export function failedTestFiles(results: readonly { name: string; status: string }[], cwd: string): string[] {
@@ -1241,6 +1264,18 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
   sca() {
     const lockfiles = lockfilePaths().flatMap((l) => ["-L", l]);
     const toml = loadManifest().sca_exceptions;
+    // Warnings go to standard error, so standard output keeps only a failure line (SPEC-001-R1), and to the run summary.
+    const warn = (lines: readonly string[], heading: string): void => {
+      if (lines.length === 0) return;
+      process.stderr.write(`${lines.join("\n")}\n`);
+      try {
+        const summary = [`## ${heading}`, "", "```text", ...lines, "```", ""].join("\n");
+        if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, summary, { flag: "a" });
+      } catch {
+        process.stderr.write("sca: could not append the warnings to the run summary\n");
+      }
+    };
+    let ids: string[] = [];
     if (existsSync(toml)) {
       const read = (path: string): string => {
         try {
@@ -1251,17 +1286,8 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
       };
       const entries = scaExceptions(read(toml), read(toml.replace(/\.toml$/, ".md")));
       if (typeof entries === "string") throw new CheckFailure("sca", entries);
-      // Warnings go to standard error, so standard output keeps only a failure line (SPEC-001-R1).
-      const warnings = expiryWarnings(entries, new Date());
-      if (warnings.length > 0) {
-        process.stderr.write(`${warnings.join("\n")}\n`);
-        const summary = ["## sca exceptions that expire within 14 days, or have expired", "", "```text", ...warnings, "```", ""];
-        try {
-          if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join("\n"), { flag: "a" });
-        } catch {
-          process.stderr.write("sca: could not append the warnings to the run summary\n");
-        }
-      }
+      ids = entries.map((e) => e.id);
+      warn(expiryWarnings(entries, new Date()), "sca exceptions that expire within 14 days, or have expired");
     }
     // Always one --config: the exceptions file, or an empty one, so osv-scanner reads no osv-scanner.toml that a tenant
     // puts beside a lockfile, which would ignore an advisory with no expiry and no evidence (SPEC-001-R10).
@@ -1269,6 +1295,8 @@ const checks: Record<string, (args: string[]) => void | Promise<void>> = {
     try {
       writeFileSync(join(empty, "osv-scanner.toml"), "");
       const r = tool([...COMMANDS.sca, "--config", existsSync(toml) ? toml : join(empty, "osv-scanner.toml"), ...lockfiles]);
+      const unused = unusedExceptions(r.stderr, toml, ids).map((id) => `CHECK sca WARNING: ${id} unused`);
+      warn(unused, "sca exceptions that OSV-Scanner did not use");
       if (r.status === 0) return;
       const parsed = JSON.parse(r.stdout || "{}") as { results?: { packages?: { groups?: AdvisoryGroup[] }[] }[] };
       const groups = (parsed.results ?? []).flatMap((x) => (x.packages ?? []).flatMap((p) => p.groups ?? []));
