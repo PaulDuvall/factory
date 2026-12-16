@@ -1,0 +1,8 @@
+# Owner request of 2026-12-16: drop the two sca exceptions that no lockfile reaches. scripts/ci/requirements.txt
+# pins opentelemetry-api 1.45.3 since 421f418, past both fixes (1.45.1 and 1.45.2), so OSV-Scanner lists
+# GHSA-xcq7-p3pf-p88h and GHSA-mf5v-w3w3-f6cg as unused ignores. The other nine exceptions do not change. Nothing
+# deployable changes. Evidence: the section "Changes on 2026-12-16" in the staged sca-exceptions.md.
+message: specs: drop the two opentelemetry-api sca exceptions, fixed by 1.45.3 (owner, 2026-12-16)
+spec: SPEC-001-R10
+move: sca-exceptions.toml specs/sca-exceptions.toml
+move: sca-exceptions.md specs/sca-exceptions.md
