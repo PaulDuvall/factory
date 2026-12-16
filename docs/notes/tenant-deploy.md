@@ -2,6 +2,26 @@
 
 Date: 2026-12-15. The owner chose "Tracer, then trim": the tenant `PaulDuvall/factory-tenant-export` deploys the export app to the sandbox first, with loosened rules, and the factory's process is trimmed afterwards. This replaces vrf-2 as the checkpoint in `docs/notes/factory-vrf.md` designed it.
 
+**On hold since 2026-12-15, by the owner's choice "Hold off AWS".** The tenant stopped after step 1, at checks, build and attest. Its deploy job was removed again, `tenant.json` says `deploy` `none`, and the deploy role's trust is unchanged. The factory batch `proposals/tenant-deploy/` stays staged, not landed, for when AWS is back in scope. The tenant keeps its `sandbox` environment, with the owner as reviewer and `main` only, and holds no AWS secret.
+
+## What happened
+
+| Commit or run | What |
+|---|---|
+| Tenant `8c4db5d` | Step 1, signed: `infra/sandbox` copy, `infra/` protected, build, attest and deploy jobs |
+| Run 49658328278 | Failed `CHECK sca FAILED: GHSA-rfgr-cjwv-66j6`: `semver` 7.8.5, ReDoS in range parsing, published 2026-12-15 at 21:16 UTC, fixed in 7.8.6. Twelve checks passed before it. The factory's lockfile held the same version |
+| Tenant `0cdbd38` | `npm update semver --package-lock-only`: three lines of `package-lock.json`. Signed with the new `git signed-commit` alias, which printed the touch cue |
+| Run 49658992406 | Passed: checks, build, attest; deploy skipped off `main` |
+| Factory `6780397` | `land.sh --lockfile semver`, the same fix; candidate run 49660152394 and main run 49660868253 passed |
+| Tenant `19a3c40` | The hold: the deploy job removed, `deploy` `none`. Candidate run 49694341071 passed |
+| Tenant `main` at `19a3c40` | Run 49695567096 passed: `checks / verify`, build, attest |
+
+## Lessons
+
+- **Touch cue.** A bare `git commit -S` prints nothing while the key waits for a touch; the owner asked that the command itself say so. The owner's global git alias `signed-commit` prints `==> TOUCH YOUR SECURITY KEY NOW. It blinks to sign.` and rings the bell, then runs `git commit -S` with the given arguments. Every signing step for the tenant uses it; `land.sh` already prints its own cue for the factory.
+- **A pipe does not stop when its first command fails.** `aws iam get-role ... | tr -d '\n' | gh secret set ...` ran with an expired SSO session: `aws` failed, and `gh` set the secret to an empty string. Nothing could deploy then, and the owner deleted the secret. An owner step that moves a value from one command to another first saves it, checks it is not empty, and only then hands it on.
+- **An advisory can land between two runs.** The tenant's first candidate run failed on an advisory published that afternoon, as lesson L32 says for the factory. The fix is one lockfile line per repository, and both repositories hold the same lockfile until the tenant has its own (tracer rule 5).
+
 ## The four steps
 
 | # | Where | What | Who |
