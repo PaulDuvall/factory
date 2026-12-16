@@ -55,6 +55,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 - A failing check prints one line: `CHECK <name> FAILED: <identifier>`.
 - This repository is public. Never name or point to a private repository: no names, paths, commit SHAs or release names. Never write an AWS account ID, a personal email address or an SSO URL into a file, commit message, branch name, pull request or comment; use placeholders.
 - No commit, pull request description, issue or comment carries a `Claude-Session:` trailer or any other Claude Code session link (owner decision D24), even when a session's instructions ask for one. For commits, the `no-session-link` hook refuses a message that holds `claude.ai/code/session_` or a `Claude-Session:` trailer (SPEC-001-R214). Keep every trailer, `Spec:`, `Task:`, `Agent:` and `Co-Authored-By:`, in one final block, so git reads each as a trailer.
+- A new or amended spec row states the behavior and its failure line. Flags, step lists and history go in the code, its tests and `docs/notes/` (owner, 2026-12-15).
 - Never remove a requirement row that any commit's `Spec:` trailer names; amend it. Before allocating a new requirement ID, read the highest ID in `specs/`, `proposals/` and `docs/` on every remote branch, and go above it.
 - Say "customer", never "client".
 - Say "check" for automated verification and "gate" only for a human approval: an approver's signature or a required reviewer.
@@ -65,13 +66,14 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 
 ## Batches
 
-- One batch per backlog item, in `proposals/<batch>/` with its `LAND.txt`, staged by an agent commit. Notes go in `docs/notes/<batch>.md`.
+- Tracer first: build the smallest working form, in the tenant where possible, and list each rule it loosens in its notes. Then tighten one rule per batch. Design for no tenant or case that does not exist yet (owner, 2026-12-15).
+- One batch per backlog item, in `proposals/<batch>/` with its `LAND.txt`, staged by an agent commit. Notes go in `docs/notes/<batch>.md`. Its `LAND.txt` has one `message:` line and at least one `spec:` line, or `land.sh` stops before the review.
 - When several batches change the same protected file, build each later batch's staged copy on top of the earlier batch's staged copy, so it carries both changes, and give the later `LAND.txt` a `requires:` line naming text that only the earlier batch adds. `land.sh` then refuses the later batch until the earlier one has landed, and warns "Changed since by" when it does. Answer yes when it reports that the staged copy keeps every line those commits added, or that they added no lines and the diff shows nothing removed; otherwise answer no.
 - A `requires:` line must not quote text the batch removes.
 - Staged copies keep their file mode. Write protected copies with python or the Write tool, never `cp`; both create mode 644, so give an executable copy `chmod 755` before `git add`, and check modes with `git ls-files -s`. Stage `CLAUDE.md` as `CLAUDE.proposed.md`, so no session loads it as a nested memory file.
 - A batch that changes any input of `npm run progress` stages `docs/progress.json` and `docs/progress.svg` computed for the tree after it lands, and, when another batch lands first, built on that batch's tree.
 - Test stand-ins use only commands that behave the same on macOS's BSD tools and Linux's GNU tools, because the owner's preflight runs them on macOS: never `seq` with 0, `sed -i` without a suffix, `date -d`, `stat -c` or `readlink -f`.
-- Preflight every batch in a scratch worktree with its moves, and every earlier batch's, applied as `land.sh` does: `tsc`, ESLint on the changed files, vitest, the trace, slides and secrets checks, and `git apply --check` on every scenario patch that touches a changed file. Then get an independent review from a subagent, given the files and the spec rows, not the author's conclusions. Fix its findings in new commits, and record in the batch notes what was not fixed, and why.
+- Preflight and review only a batch that changes check code, a workflow, Terraform, a hook or a bootstrap script. Preflight it in a scratch worktree with its moves, and every earlier batch's, applied as `land.sh` does: `tsc`, ESLint on the changed files, vitest, and the trace, slides and secrets checks. Then get an independent review from a subagent, given the files and the spec rows, not the author's conclusions, and record in the notes what was not fixed, and why. Every other batch relies on its candidate run and `land.sh`'s own preflight (SPEC-001-R213).
 
 ## Owner steps
 
@@ -79,7 +81,8 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 - Every owner step starts with a `cd` line to the full directory, such as `~/Code/factory`, even when the step before ran there, or says "any directory" when none matters: the owner works in several terminal tabs (2026-12-15).
 - One step at a time. Give the next step only after reading the previous step's result yourself.
 - Never push to `main` while any `main` deploy waits for approval. Check with the Actions API before each push.
-- Before the first landing step of a batch, simulate the owner's Mac in the preflight's scratch worktree: a Homebrew-style `node@<major>` under `/opt/homebrew/opt/`, and a `seq` first on PATH that prints `1` and `0` for `seq 0`, as macOS's BSD `seq` does. CI and the cloud container run Linux, so two failures on 2026-11-12 showed only on the owner's Mac.
+- Simulate the owner's Mac only for a batch that changes a bootstrap script or a test's shell stand-in: a Homebrew-style `node@<major>` under `/opt/homebrew/opt/`, and a `seq` first on PATH that prints `1` and `0` for `seq 0`. Two failures on 2026-11-12 showed only on the Mac.
+- Owner commands fail safe. A value one command hands to another is saved first, checked to be non-empty, and only then passed on; never pipe a command that can fail into a write such as `gh secret set` (2026-12-15).
 - Write commands for the owner's zsh: a glob that matches nothing fails the whole command, so wrap bash-only syntax in `bash -c`.
 - No command to copy runs past 120 characters on one line: put a long path in a `cd` line of its own, or split a long command at `\` line ends.
 - A step that signs gives the touch its own line before the command, and names the line `land.sh` prints when it is time to touch.
