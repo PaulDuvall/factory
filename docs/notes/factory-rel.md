@@ -13,6 +13,10 @@ Owner choices on 2026-12-17:
 
 v0.1.0 tags `51ae9db`, the commit that the tenant `PaulDuvall/factory-tenant-export` already calls, from `341d372`. So decision 0011's point 10, "before a release ships, each tenant runs it against its own main", is met by runs that already passed: candidate runs 50135699143 and 50136184912 and main run 50136818553. `main` holds only docs after `51ae9db`. The notes are `docs/releases/v0.1.0.md`.
 
+The owner created the release on 2026-12-17 at 18:13:59 UTC. The agent read back the tag: `v0.1.0`, a lightweight tag, names `51ae9db44a03a8fde8e051293d5f21c7560857ca`. A second run of the same command was refused with HTTP 422, `tag_name already exists`, and created nothing.
+
+Step 6 is tenant `40fbd97`: line 14 of `.github/workflows/factory.yml` ends `verify.yml@51ae9db44a03a8fde8e051293d5f21c7560857ca # v0.1.0`. Candidate run 50160653494 and main run 50161443619 passed `checks / verify`, build and attest, each calling `verify.yml` at `51ae9db`.
+
 ## Process, as run for v0.1.0
 
 | Step | Who | What |
