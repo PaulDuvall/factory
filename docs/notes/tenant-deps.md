@@ -39,7 +39,28 @@ The tenant's own runs use the factory at `e39e386`, its pin, which predates the 
 
 ## Not done
 
-- The tenant's `package.json` still carries the factory's name, `who-gets-the-keys`, and its scripts, which name files the tenant does not hold, such as `scripts/checks.ts` and `video/build.ts`. That is the rest of rule 5.
+- The tenant's `package.json` still carried the factory's name and scripts. Done in `4dd06c1`, below.
 - The `overrides` entry for qs stays: qs is still in the lockfile.
 - The evidence file keeps the factory's history and probe code, as the factory's own file did when it dropped exceptions.
 - Dependabot's alerts answer this session with HTTP 403. The tenant's pushes reported 2 moderate before and after. Inference, not checked: they are the minimatch pair.
+
+## The package's name and scripts, tenant `4dd06c1`
+
+The owner asked on 2026-12-17 to finish rule 5 in the tenant's `package.json`.
+
+| Field | Before | After | Why |
+|---|---|---|---|
+| `name` | `who-gets-the-keys` | `factory-tenant-export`, the repository's name | The tenant's own manifest |
+| `scripts` | The factory's 23 | None | Each named a factory file the tenant does not hold, such as `scripts/checks.ts` or `video/build.ts`, except `build`. Nothing ran them: the build job of `factory.yml` runs `node_modules/.bin/tsc` itself and writes its own `{"type":"module"}` into the zip, and the checks run the commands in `tenant.json` |
+| `engines` | `>=24.11.0 <25` | Unchanged | `setup-node` reads it, through `node-version-file: package.json` |
+| `overrides` | qs 6.16.1 | Unchanged | qs still comes in, through typed-rest-client |
+
+`package-lock.json` changes only its two `name` fields.
+
+The owner ran `npm pkg set name=factory-tenant-export`, `npm pkg delete scripts` and `npm install --package-lock-only --ignore-scripts`, and signed only after `shasum -a 256 -c` matched both files to the agent's prediction. The `package.json` prediction is npm's own output, from the same `npm pkg` commands in a scratch copy. The session's rules deny the agent `npm install`, so the lockfile prediction changed the two fields with Python, whose serializer reproduced npm's bytes for the unchanged lockfile. The signed files equal both predictions byte for byte.
+
+| Check | Result |
+|---|---|
+| Candidate run 50119605346 and main run 50123040151 | `checks / verify`, build and attest passed. So `npm ci` accepted the renamed lockfile, and `setup-node` still read `engines` |
+
+Not done: the tenant's `infra/sandbox/` still names its AWS resources `who-gets-the-keys-*`. Renaming them would replace live resources, and the tenant's deploy is on hold.
