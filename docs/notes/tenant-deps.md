@@ -35,7 +35,7 @@ Why each exception went:
 | `npm audit` on the owner's machine | 11 moderate, down from 11 moderate and 2 high |
 | Candidate run 49953075209 and main run 49953383628 | `checks / verify`, build and attest passed |
 
-The tenant's own runs use the factory at `e39e386`, its pin, which predates the unused-exception warning (`2166669`). The sca run at `337f477` above has that warning and printed none.
+The tenant's own runs then used the factory at `e39e386`, its pin, which predates the unused-exception warning (`2166669`). The sca run at `337f477` above has that warning and printed none. From `341d372` the tenant calls the factory at `51ae9db`, which has it (`docs/notes/tenant-repin.md`).
 
 ## Not done
 
