@@ -162,7 +162,7 @@ describe("SPEC-001 scenarios", () => {
   it("SPEC-001-R244 pins the reference tenant by full SHA, and names the scenarios that run there", () => {
     expect(REFERENCE_TENANT.url).toBe("https://github.com/PaulDuvall/factory-tenant-export.git");
     expect(REFERENCE_TENANT.sha).toMatch(/^[0-9a-f]{40}$/);
-    const inTenant = ["B1", "B2", "B3", "B4", "B5", "B7", "B12", "B15", "B16", "B23", "B24", "B81"];
+    const inTenant = ["B1", "B2", "B3", "B4", "B5", "B6", "B7", "B12", "B13", "B15", "B16", "B23", "B24", "B81"];
     expect(scenarios.filter((s) => s.target !== undefined).map((s) => [s.id, s.target])).toEqual(
       inTenant.map((id) => [id, "tenant"]),
     );
