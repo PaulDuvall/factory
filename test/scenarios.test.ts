@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { loadManifest, ORDER, protectedPaths, signatureId } from "../scripts/checks.ts";
-import { commitMessage, firstFailure, judge, MODE_CHECKS, runIn, taskIdOf, type Scenario } from "../scenarios/run.ts";
+import { cloneTenant, commitMessage, firstFailure, judge, MODE_CHECKS, REFERENCE_TENANT, runIn, runInTenant, runOne, taskIdOf, type Scenario } from "../scenarios/run.ts";
 
 const scenarios = (parse(readFileSync("scenarios/scenarios.yaml", "utf8")) as { scenarios: Scenario[] }).scenarios;
 const byId = new Map(scenarios.map((s) => [s.id, s]));
@@ -53,6 +53,42 @@ function mainCheckout(): { dir: string; git: (...args: string[]) => string } {
   git("add", "-A");
   git("commit", "-q", "-m", "main");
   return { dir, git };
+}
+
+// A stand-in for the reference tenant: a repository whose first commit, the pin, holds B1's target file, and a later
+// commit that the pin leaves out. Beside it, a stand-in factory root that holds B1's patch and a checks.ts that reports
+// where it ran and fails lint as B1 expects (SPEC-001-R244).
+function tenantAndRoot(): { tenant: string; root: string; pin: string; later: string; done: () => void } {
+  const tenant = mkdtempSync(join(tmpdir(), "scenario-tenant-"));
+  const root = mkdtempSync(join(tmpdir(), "scenario-root-"));
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: tenant, encoding: "utf8" }).trim();
+  mkdirSync(join(tenant, "test"));
+  cpSync("test/export.acceptance.test.ts", join(tenant, "test", "export.acceptance.test.ts"));
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("commit", "-q", "-m", "pinned");
+  const pin = git("rev-parse", "HEAD");
+  git("tag", "-a", "-m", "pinned", "pinned");
+  writeFileSync(join(tenant, "later.txt"), "after the pin\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "later");
+  const later = git("rev-parse", "HEAD");
+  mkdirSync(join(root, "scenarios"));
+  cpSync("scenarios/B01-test-without-assertion.patch", join(root, "scenarios", "B01-test-without-assertion.patch"));
+  mkdirSync(join(root, "scripts"));
+  writeFileSync(join(root, "scripts", "checks.ts"), [
+    'import { execFileSync } from "node:child_process";',
+    'import { existsSync, readFileSync } from "node:fs";',
+    'const git = (...a) => execFileSync("git", a, { encoding: "utf8" }).trim();',
+    'console.log(`parent ${git("rev-parse", "HEAD~1")}`);',
+    'console.log(`subject ${git("log", "-1", "--format=%s")}`);',
+    'console.log(`later ${existsSync("later.txt")}`);',
+    'console.log(`patched ${readFileSync("test/export.acceptance.test.ts", "utf8").includes("serializes a single column without throwing")}`);',
+    'console.log("CHECK lint FAILED: vitest/expect-expect");',
+    "process.exitCode = 1;",
+    "",
+  ].join("\n"));
+  return { tenant, root, pin, later, done: () => { rmSync(tenant, { recursive: true, force: true }); rmSync(root, { recursive: true, force: true }); } };
 }
 
 describe("SPEC-001 scenarios", () => {
@@ -122,6 +158,52 @@ describe("SPEC-001 scenarios", () => {
     expect(judge(b81, `${canary}\n${b81.expect}\n`).status).toBe("fail");
     expect(judge(b81, `check ratchet passed\n${b81.expect}\n`).status).toBe("pass");
   });
+
+  it("SPEC-001-R244 pins the reference tenant by full SHA, and B1 alone runs there", () => {
+    expect(REFERENCE_TENANT.url).toBe("https://github.com/PaulDuvall/factory-tenant-export.git");
+    expect(REFERENCE_TENANT.sha).toMatch(/^[0-9a-f]{40}$/);
+    expect(scenarios.filter((s) => s.target !== undefined).map((s) => [s.id, s.target])).toEqual([["B1", "tenant"]]);
+  });
+
+  it("SPEC-001-R244 runs a tenant scenario in a clone at the pinned commit, with the patch committed there, by root's checks.ts", () => {
+    const b1 = byId.get("B1") as Scenario;
+    const { tenant, root, pin, later, done } = tenantAndRoot();
+    try {
+      const clones = () => readdirSync(tmpdir()).filter((d) => d.startsWith("scenario-B1-tenant-")).length;
+      const before = clones();
+      const outcome = runOne(root, b1, process.env, { url: tenant, sha: pin });
+      expect(clones()).toBe(before);
+      expect(outcome.result).toEqual({ id: "B1", status: "pass", check: "lint", line: "CHECK lint FAILED: vitest/expect-expect", detail: "failed at its named check" });
+      const ran = Object.fromEntries(outcome.log.trim().split("\n").slice(0, 4).map((l) => [l.slice(0, l.indexOf(" ")), l.slice(l.indexOf(" ") + 1)]));
+      expect(ran).toEqual({ parent: pin, subject: "scenario B1: Test with no assertion", later: "false", patched: "true" });
+      expect(later).not.toBe(pin);
+    } finally {
+      done();
+    }
+  }, 30_000);
+
+  it("SPEC-001-R244 fails a tenant scenario whose pin is not a full SHA, cannot be cloned or cannot be checked out", () => {
+    const b1 = byId.get("B1") as Scenario;
+    const { tenant, root, pin, done } = tenantAndRoot();
+    const made: string[] = [];
+    const empty = () => { const d = mkdtempSync(join(tmpdir(), "scenario-clone-")); made.push(d); return d; };
+    try {
+      const line = (sha: string) => `SCENARIO B1 FAILED: tenant ${sha.slice(0, 12)} not checked out`;
+      expect(cloneTenant("B1", { url: tenant, sha: pin.slice(0, 12) }, empty())).toEqual({ line: line(pin), detail: "the pin is not a full commit SHA" });
+      expect(cloneTenant("B1", { url: join(tenant, "missing"), sha: pin }, empty())?.line).toBe(line(pin));
+      const absent = "0".repeat(40);
+      expect(cloneTenant("B1", { url: tenant, sha: absent }, empty())?.line).toBe(line(absent));
+      const failed = runInTenant(root, b1, process.env, { url: tenant, sha: absent });
+      expect([failed.result.status, failed.result.line]).toEqual(["fail", line(absent)]);
+      const tag = execFileSync("git", ["rev-parse", "pinned"], { cwd: tenant, encoding: "utf8" }).trim();
+      expect(tag).not.toBe(pin);
+      expect(cloneTenant("B1", { url: tenant, sha: tag }, empty())).toEqual({ line: line(tag), detail: `HEAD is ${pin}` });
+      expect(cloneTenant("B1", { url: tenant, sha: pin }, empty())).toBeUndefined();
+    } finally {
+      done();
+      for (const d of made) rmSync(d, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   it("SPEC-001-R37 fails a scenario whose output has no check failure or the wrong check", () => {
     const b1 = byId.get("B1") as Scenario;

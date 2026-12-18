@@ -1,8 +1,10 @@
-// Scenario harness (SPEC-001-R19 to R37, R72, R73, R107). Usage: node scenarios/run.ts [scenario ID]
+// Scenario harness (SPEC-001-R19 to R37, R72, R73, R107, R244). Usage: node scenarios/run.ts [scenario ID]
 // Each local scenario: temporary worktree from HEAD, apply patch, commit unsigned, run the checks,
 // assert the first failing check and its line, remove the worktree. Results go to build/scenarios/results.json.
 // A scenario with a task fixture first commits it as tasks/<ID>.task.md, the base of the task and scope checks' range,
 // then commits its patch, or nothing, with a Task trailer, and runs only the checks its mode names (SPEC-001-R107).
+// A scenario with `target: tenant` runs the same way in a clone of the reference tenant at its pinned commit, with
+// this checkout's scripts/checks.ts (SPEC-001-R244).
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +22,15 @@ export interface Scenario {
   requires?: "sandbox-account" | "github-actions";
   fixture?: string;
   task?: string;
+  target?: "tenant";
 }
+
+// The reference tenant and the commit its scenarios run against (SPEC-001-R244; decision 0011, amendment of 2026-12-18).
+// This file is a protected path, so moving the pin is an approver-signed change.
+export const REFERENCE_TENANT = {
+  url: "https://github.com/PaulDuvall/factory-tenant-export.git",
+  sha: "40fbd97fdd18c233cd74f8f1013909ed47dca255",
+} as const;
 
 // The task ID a task fixture names: scenarios/fixtures/tasks/<ID>.task.md (SPEC-001-R107).
 export function taskIdOf(fixture: string | undefined): string | undefined {
@@ -51,16 +61,21 @@ export function judge(s: Scenario, output: string): Outcome {
   return { id: s.id, status: ok ? "pass" : "fail", check: found.check, line: found.line, detail: ok ? "failed at its named check" : `expected ${s.expect}` };
 }
 
-const sh = (argv: readonly string[], cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+const sh = (argv: readonly string[], cwd: string, env: NodeJS.ProcessEnv = process.env, timeout?: number) => {
   const [file, ...args] = argv;
-  const r = spawnSync(file ?? "", args, { cwd, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync(file ?? "", args, { cwd, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, ...(timeout === undefined ? {} : { timeout }) });
   return { status: r.status ?? 1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 };
 
 const GIT_ID = ["-c", "user.name=scenario-harness", "-c", "user.email=harness@example.invalid", "-c", "commit.gpgsign=false"];
 
+// A scenario with `target: tenant` runs in a clone of the tenant, every other one in a worktree of HEAD (SPEC-001-R244).
+export function runOne(root: string, s: Scenario, env: NodeJS.ProcessEnv, tenant: { url: string; sha: string } = REFERENCE_TENANT): { result: Outcome; log: string } {
+  return s.target === "tenant" ? runInTenant(root, s, env, tenant) : runInWorktree(root, s, env);
+}
+
 function runScenario(root: string, s: Scenario, env: NodeJS.ProcessEnv): Outcome {
-  const outcome = runInWorktree(root, s, env);
+  const outcome = runOne(root, s, env);
   writeFileSync(join(root, "build", "scenarios", `${s.id}.log`), `${outcome.log}\n`);
   return outcome.result;
 }
@@ -76,8 +91,38 @@ function runInWorktree(root: string, s: Scenario, env: NodeJS.ProcessEnv): { res
   }
 }
 
-// One scenario in `dir`, a checkout of main that the caller made and removes; `root` holds its patch and fixtures.
-export function runIn(root: string, dir: string, s: Scenario, env: NodeJS.ProcessEnv): { result: Outcome; log: string } {
+// Clones `tenant.url` into `dir`, an empty directory, and checks out `tenant.sha`. Returns the scenario's failure, or
+// undefined once HEAD is the pinned commit (SPEC-001-R244).
+export function cloneTenant(id: string, tenant: { url: string; sha: string }, dir: string): { line: string; detail: string } | undefined {
+  const fail = (detail: string) => ({ line: `SCENARIO ${id} FAILED: tenant ${tenant.sha.slice(0, 12)} not checked out`, detail });
+  if (!/^[0-9a-f]{40}$/.test(tenant.sha)) return fail("the pin is not a full commit SHA");
+  // No terminal prompt and no credential helper: the tenant is public, so a prompt means the URL is wrong, and the
+  // owner's stored token has no business with it.
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+  const clone = sh(["git", "-c", "credential.helper=", "clone", "--quiet", "--no-checkout", "--", tenant.url, dir], tmpdir(), env, 300_000);
+  if (clone.status !== 0) return fail(clone.out.trim() || "git clone failed");
+  const checkout = sh(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", tenant.sha], dir);
+  if (checkout.status !== 0) return fail(checkout.out.trim() || "git checkout failed");
+  const head = sh(["git", "rev-parse", "HEAD"], dir).out.trim();
+  return head === tenant.sha ? undefined : fail(`HEAD is ${head}`);
+}
+
+// One tenant scenario: a clone at the pinned commit, removed afterwards, checked by this checkout's checks.ts, so the
+// checks read the tenant's files from the clone and the factory's from `root` (SPEC-001-R241, R244).
+export function runInTenant(root: string, s: Scenario, env: NodeJS.ProcessEnv, tenant: { url: string; sha: string } = REFERENCE_TENANT): { result: Outcome; log: string } {
+  const dir = mkdtempSync(join(tmpdir(), `scenario-${s.id}-tenant-`));
+  try {
+    const failed = cloneTenant(s.id, tenant, dir);
+    if (failed !== undefined) return { result: { id: s.id, status: "fail", line: failed.line, detail: failed.detail }, log: failed.detail };
+    return runIn(root, dir, s, env, join(root, "scripts", "checks.ts"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// One scenario in `dir`, a checkout of main or of the tenant that the caller made and removes; `root` holds its patch
+// and fixtures, and `checks` is the check script run in `dir`.
+export function runIn(root: string, dir: string, s: Scenario, env: NodeJS.ProcessEnv, checks = "scripts/checks.ts"): { result: Outcome; log: string } {
   let base: string | undefined;
   if (s.task !== undefined) {
     const id = taskIdOf(s.task);
@@ -97,7 +142,7 @@ export function runIn(root: string, dir: string, s: Scenario, env: NodeJS.Proces
   if (mode !== undefined) {
     let out = "";
     for (const check of mode) {
-      const r = sh(["node", "scripts/checks.ts", check, ...(base === undefined ? [] : [base])], dir, env);
+      const r = sh(["node", checks, check, ...(base === undefined ? [] : [base])], dir, env);
       out += r.out;
       if (r.status !== 0) break;
     }
@@ -108,10 +153,10 @@ export function runIn(root: string, dir: string, s: Scenario, env: NodeJS.Proces
     // package.json's build script, run as the build job runs it: without npm, so no .npmrc adds code (SPEC-001-R215).
     sh(["node_modules/.bin/tsc", "--noEmit", "false", "--outDir", "dist"], dir, env);
     sh(["bash", "-c", "mkdir -p dist/function && cp dist/src/*.js dist/function/ && cd dist/function && zip -X -q ../function.zip ./*"], dir, env);
-    const out = sh(["node", "scripts/checks.ts", "attestation", "dist/function.zip"], dir, env).out;
+    const out = sh(["node", checks, "attestation", "dist/function.zip"], dir, env).out;
     return { result: judge(s, out), log: out };
   }
-  const out = sh(["node", "scripts/checks.ts"], dir, env).out;
+  const out = sh(["node", checks], dir, env).out;
   return { result: judge(s, out), log: out };
 }
 

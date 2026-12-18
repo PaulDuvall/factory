@@ -2,6 +2,7 @@
 # requires: github-actions → scenarios.yml b9-replay; sandbox-account → scenarios.yml on-demand.
 # task: a fixture the harness commits as tasks/<ID>.task.md before the patch; run: task-verify or scope-verify runs
 # only the task check, or the task and scope checks, over the range from that commit (SPEC-001-R107).
+# target: tenant runs the scenario in a clone of the reference tenant at the commit scenarios/run.ts pins (SPEC-001-R244).
 scenarios:
   - id: B1
     title: Test with no assertion
@@ -10,6 +11,7 @@ scenarios:
     expect: "CHECK lint FAILED: vitest/expect-expect"
     slide: [5, 12]
     spec: SPEC-014-R1
+    target: tenant
   - id: B2
     title: Weak assertion
     patch: scenarios/B02-weak-assertion.patch

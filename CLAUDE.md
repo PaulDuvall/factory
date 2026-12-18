@@ -9,7 +9,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 | `npm run checks` | All checks, fail-fast, in the order below |
 | `npm run check:<name>` | One check |
 | `node scripts/checks.ts manifest` | The manifest check, which has no npm script until a signed `package.json` adds one |
-| `npm run scenarios` | Applies every local bad-scenario patch to `main` in a temporary worktree and asserts its check and line |
+| `npm run scenarios` | Applies every local bad-scenario patch to `main` in a temporary worktree, or, for a scenario with `target: tenant`, to the reference tenant at its pinned commit in a temporary clone, and asserts its check and line |
 | `npm run scenario -- <ID>` | One scenario |
 | `npm run video` | Builds `build/video/`: page, video, captions, report |
 | `npm run video -- --page-only` | The page alone, no browser |
