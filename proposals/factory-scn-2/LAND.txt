@@ -1,0 +1,21 @@
+# Owner request of 2026-12-18: the next factory-scn batch. Eleven more scenarios, B2, B3, B4, B5, B7, B12, B15, B16,
+# B23, B24 and B81, run in a clone of the reference tenant at the commit scenarios/run.ts pins, 40fbd97, as B1 does
+# (SPEC-001-R244). Each was run live against the tenant on 2026-12-18 and failed at its named check with its expected
+# line. scenarios/run.ts, the workflows and nothing deployable change. Batch notes: docs/notes/factory-scn-2.md.
+message: scenarios: eleven more scenarios run against the reference tenant (owner, 2026-12-18)
+spec: SPEC-001-R244
+spec: SPEC-001-R20
+spec: SPEC-001-R21
+spec: SPEC-001-R22
+spec: SPEC-001-R23
+spec: SPEC-001-R25
+spec: SPEC-001-R31
+spec: SPEC-001-R34
+spec: SPEC-001-R35
+spec: SPEC-001-R72
+spec: SPEC-001-R73
+spec: SPEC-001-R216
+move: SPEC-001-delivery-pipeline.md specs/SPEC-001-delivery-pipeline.md
+move: scenarios/scenarios.yaml scenarios/scenarios.yaml
+move: test/scenarios.test.ts test/scenarios.test.ts
+move: traceability.md traceability.md
