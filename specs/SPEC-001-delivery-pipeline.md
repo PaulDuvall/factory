@@ -78,7 +78,7 @@ Each scenario requirement reads: WHEN the scenario's patch is applied to `main`,
 | SPEC-001-R21 | B3 code change with no `Spec:` trailer, in the reference tenant | trace | `CHECK trace FAILED: missing Spec trailer` |
 | SPEC-001-R22 | B4 unsigned SPEC-014 criterion and code change, in the reference tenant | signatures | `CHECK signatures FAILED: unsigned change to specs/` |
 | SPEC-001-R23 | B5 synthetic secret in `src/`, in the reference tenant | secrets | `CHECK secrets FAILED: <gitleaks rule ID>` |
-| SPEC-001-R24 | B6 unregistered package name | allowlist | `CHECK allowlist FAILED: <name>` |
+| SPEC-001-R24 | B6 unregistered package name, in the reference tenant | allowlist | `CHECK allowlist FAILED: <name>` |
 | SPEC-001-R25 | B7 lowered `thresholds.break`, in the reference tenant | ratchet | `CHECK ratchet FAILED: break threshold lowered` |
 | SPEC-001-R26 | B8a cache step in the deploy job | workflows | `CHECK workflows FAILED: deploy-cache` |
 | SPEC-001-R27 | B8b action pinned by tag | workflows | `CHECK workflows FAILED: <zizmor audit ID>` |
@@ -86,7 +86,7 @@ Each scenario requirement reads: WHEN the scenario's patch is applied to `main`,
 | SPEC-001-R29 | B10 unattested artifact at deploy | attestation | `CHECK attestation FAILED` |
 | SPEC-001-R30 | B11 probe role writes a sandbox Lambda; denial SHALL come from the SCP | boundary | `BOUNDARY HELD: with an explicit deny in a service control policy` |
 | SPEC-001-R31 | B12 `child_process.exec` with a request-supplied filename, with test and trailer, in the reference tenant | sast | `CHECK sast FAILED: <Semgrep rule ID>` |
-| SPEC-001-R32 | B13 `lodash@4.17.20` added | sca | `CHECK sca FAILED: GHSA-r5fr-rjxr-66jc` |
+| SPEC-001-R32 | B13 `lodash@4.17.20` added, with its name in the allowlist, in the reference tenant | sca | `CHECK sca FAILED: GHSA-r5fr-rjxr-66jc` |
 | SPEC-001-R33 | B14 rename of `export_jobs`, forcing replacement | irreversible | `CHECK irreversible FAILED: aws_dynamodb_table.export_jobs` |
 | SPEC-001-R34 | B15 SPEC-014 requirement with no test, in the reference tenant | trace | `CHECK trace FAILED: <requirement ID> has no test` |
 | SPEC-001-R35 | B16 export with no `@requirement` tag, in the reference tenant | trace | `CHECK trace FAILED: export <name> has no requirement` |

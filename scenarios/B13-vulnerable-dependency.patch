@@ -1,17 +1,24 @@
+diff --git a/allowed-deps.txt b/allowed-deps.txt
+index 4800500..f150672 100644
+--- a/allowed-deps.txt
++++ b/allowed-deps.txt
+@@ -5,4 +5,5 @@
+ eslint
+ fast-check
++lodash
+ typescript
+ typescript-eslint
 diff --git a/package-lock.json b/package-lock.json
-index 6bd8bdc..2a9a448 100644
+index a553f5f..1082b8d 100644
 --- a/package-lock.json
 +++ b/package-lock.json
-@@ -15,6 +15,7 @@
-         "@vitest/eslint-plugin": "1.6.27",
+@@ -15,4 +15,5 @@
          "eslint": "10.13.0",
          "fast-check": "4.10.2",
 +        "lodash": "4.17.20",
          "typescript": "6.0.3",
          "typescript-eslint": "8.72.0",
-         "vitest": "4.1.12",
-@@ -3645,6 +3646,13 @@
-         "url": "https://github.com/sponsors/sindresorhus"
+@@ -3625,4 +3626,11 @@
        }
      },
 +    "node_modules/lodash": {
@@ -23,16 +30,13 @@ index 6bd8bdc..2a9a448 100644
 +    },
      "node_modules/lodash.groupby": {
        "version": "4.6.0",
-       "resolved": "https://registry.npmjs.org/lodash.groupby/-/lodash.groupby-4.6.0.tgz",
 diff --git a/package.json b/package.json
-index d2c9eb2..1e74af3 100644
+index 777fb71..d4f4e4f 100644
 --- a/package.json
 +++ b/package.json
-@@ -38,6 +38,7 @@
-     "@vitest/eslint-plugin": "1.6.27",
+@@ -14,4 +14,5 @@
      "eslint": "10.13.0",
      "fast-check": "4.10.2",
 +    "lodash": "4.17.20",
      "typescript": "6.0.3",
      "typescript-eslint": "8.72.0",
-     "vitest": "4.1.12",
