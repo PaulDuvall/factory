@@ -60,3 +60,7 @@ Not fixed, and why:
 | A global git `insteadOf` rule can switch the clone to SSH | Isolating the clone from the global git config would also drop proxy settings that some machines need, such as this cloud session's. The 40-character pin and the HEAD check keep the content right whatever the transport |
 | A local run with uncommitted edits checks B1 with the working tree's `checks.ts`, and the other scenarios with HEAD's | The video build refuses a dirty tree, and CI runs a clean checkout |
 | `npm run progress` still counts B1 as local, though it now also needs github.com | Every local scenario already needs the npm registry for the install check |
+
+## Landed
+
+`09bc151`, approver-signed, on 2026-12-18. Candidate run 50369778091 and main run 50370317055 passed, and main's deploy job was skipped: nothing deployable changed. `land.sh` reported that it lost contact with main's run; the run had passed. Main's `scenarios` run 50370317037 passed B1: its log names the clone `scenario-B1-tenant-*` and ends at `CHECK lint FAILED: vitest/expect-expect`.
