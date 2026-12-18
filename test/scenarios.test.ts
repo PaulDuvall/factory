@@ -159,10 +159,13 @@ describe("SPEC-001 scenarios", () => {
     expect(judge(b81, `check ratchet passed\n${b81.expect}\n`).status).toBe("pass");
   });
 
-  it("SPEC-001-R244 pins the reference tenant by full SHA, and B1 alone runs there", () => {
+  it("SPEC-001-R244 pins the reference tenant by full SHA, and names the scenarios that run there", () => {
     expect(REFERENCE_TENANT.url).toBe("https://github.com/PaulDuvall/factory-tenant-export.git");
     expect(REFERENCE_TENANT.sha).toMatch(/^[0-9a-f]{40}$/);
-    expect(scenarios.filter((s) => s.target !== undefined).map((s) => [s.id, s.target])).toEqual([["B1", "tenant"]]);
+    const inTenant = ["B1", "B2", "B3", "B4", "B5", "B7", "B12", "B15", "B16", "B23", "B24", "B81"];
+    expect(scenarios.filter((s) => s.target !== undefined).map((s) => [s.id, s.target])).toEqual(
+      inTenant.map((id) => [id, "tenant"]),
+    );
   });
 
   it("SPEC-001-R244 runs a tenant scenario in a clone at the pinned commit, with the patch committed there, by root's checks.ts", () => {
