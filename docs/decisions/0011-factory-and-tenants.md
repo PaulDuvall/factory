@@ -56,6 +56,18 @@ Each amendment takes effect when the backlog item that builds it lands. Until th
 
 Every tenant is public for now. On GitHub Pro, the owner's plan, artifact attestations work only in public repositories: a private repository signs with GitHub's own Sigstore instance, which needs GitHub Enterprise Cloud. So a private tenant would get no receipt, and nothing it builds would deploy (point 7). The owner accepted that tradeoff on 2026-12-14. Point 10's rule for private tenants' results stays for when one is supported. That needs a receipt signer outside GitHub's private instance, such as an in-toto statement signed with an AWS KMS key whose signing role trusts only the factory workflow's `job_workflow_ref` (`docs/notes/factory-vrf.md`, section 6).
 
+## Amendment of 2026-12-18: order and reference tenant
+
+The owner chose on 2026-12-18:
+
+| Question | Choice |
+|---|---|
+| Order | Items H and J move ahead of E, F and G. The backlog now runs H, J, E, F, G, I: `factory-scn`, `factory-mov`, `factory-vrf`, `factory-exe`, `factory-trc`, `factory-rel` |
+| Reference tenant | `PaulDuvall/factory-tenant-export`, in place of who-gets-the-keys. It calls `verify.yml` at release v0.1.0 (`docs/notes/factory-rel.md`) |
+| What item J requires | The export app and its tenant stack leave this repository, and the reference tenant passes checks, build and attest on a 0.x release. Its deploy stays on hold, as the owner chose on 2026-12-15 |
+
+So point 2 reads: who-gets-the-keys keeps its name, its history and a redirect page. `factory-tenant-export` is the reference tenant, holds the export app, and the scenarios run against it at a pinned SHA. "Out of scope: any tenant other than who-gets-the-keys" reads "other than `factory-tenant-export`". The backlog table below keeps its letters; its sentence "each depending on the one before" now follows the new order.
+
 ## State on 2026-12-13
 
 The owner turned the factory's controls off until it has a clean baseline: GitHub Actions is off, the `protect main` ruleset is not applied, and the owner and the agent push to `main` directly (`docs/notes/sca-2026-12-13.md`). Turning them back on is not a backlog item of this decision. It needs the signatures check to start at the baseline commit, because `b12514b` changes `specs/` with a key that is not an approver's.
