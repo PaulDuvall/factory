@@ -55,3 +55,7 @@ Each line equals the scenario's `expect`, so no `expect` changes. B7 and B81 car
 | 3 | The clone is fetched from GitHub each run | Unchanged: twelve clones per `scenarios.yml` run |
 | 4 | The factory's checks run at HEAD, not at a release | Unchanged. A new rule the pinned tenant does not meet now fails up to twelve scenarios at an earlier check |
 | 5 | The video does not show where a scenario ran | Unchanged, and now covers twelve scenarios |
+
+## Landed
+
+The owner signed and landed the batch as `f6b70d6` on 2026-12-18. Candidate run 50388880716 and main run 50389432394 passed, and the deploy was skipped. Scenarios run 50389432374 passed all twelve tenant scenarios; its B2 log names the clone `scenario-B2-tenant-jB8NK1`.

@@ -108,7 +108,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-001-R240 | `test/manifest.test.ts` | test, manifest | — |
 | SPEC-001-R241 | `test/manifest.test.ts`, `test/two-roots.test.ts` | test, trace, task, scope | — |
 | SPEC-001-R243 | `test/verify-workflow.test.ts` | test, trace | — |
-| SPEC-001-R244 | `test/scenarios.test.ts` | test | B1, B2, B3, B4, B5, B7, B12, B15, B16, B23, B24, B81 |
+| SPEC-001-R244 | `test/scenarios.test.ts` | test | B1, B2, B3, B4, B5, B6, B7, B12, B13, B15, B16, B23, B24, B81 |
 | SPEC-001-R242 | `test/split-stacks.test.ts` | test | — |
 | SPEC-001-R230 | `test/hook.test.ts` | test | — |
 | SPEC-002-R1 | `test/video.test.ts` | test | — |

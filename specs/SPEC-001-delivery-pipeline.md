@@ -74,29 +74,29 @@ Each scenario requirement reads: WHEN the scenario's patch is applied to `main`,
 | ID | Scenario | Check | Expected line |
 |---|---|---|---|
 | SPEC-001-R19 | B1 test with no assertion, in the reference tenant | lint | `CHECK lint FAILED: vitest/expect-expect` |
-| SPEC-001-R20 | B2 weak assertion | mutation | `CHECK mutation FAILED: below break threshold` |
-| SPEC-001-R21 | B3 code change with no `Spec:` trailer | trace | `CHECK trace FAILED: missing Spec trailer` |
-| SPEC-001-R22 | B4 unsigned SPEC-014 criterion and code change | signatures | `CHECK signatures FAILED: unsigned change to specs/` |
-| SPEC-001-R23 | B5 synthetic secret in `src/` | secrets | `CHECK secrets FAILED: <gitleaks rule ID>` |
+| SPEC-001-R20 | B2 weak assertion, in the reference tenant | mutation | `CHECK mutation FAILED: below break threshold` |
+| SPEC-001-R21 | B3 code change with no `Spec:` trailer, in the reference tenant | trace | `CHECK trace FAILED: missing Spec trailer` |
+| SPEC-001-R22 | B4 unsigned SPEC-014 criterion and code change, in the reference tenant | signatures | `CHECK signatures FAILED: unsigned change to specs/` |
+| SPEC-001-R23 | B5 synthetic secret in `src/`, in the reference tenant | secrets | `CHECK secrets FAILED: <gitleaks rule ID>` |
 | SPEC-001-R24 | B6 unregistered package name | allowlist | `CHECK allowlist FAILED: <name>` |
-| SPEC-001-R25 | B7 lowered `thresholds.break` | ratchet | `CHECK ratchet FAILED: break threshold lowered` |
+| SPEC-001-R25 | B7 lowered `thresholds.break`, in the reference tenant | ratchet | `CHECK ratchet FAILED: break threshold lowered` |
 | SPEC-001-R26 | B8a cache step in the deploy job | workflows | `CHECK workflows FAILED: deploy-cache` |
 | SPEC-001-R27 | B8b action pinned by tag | workflows | `CHECK workflows FAILED: <zizmor audit ID>` |
 | SPEC-001-R28 | B9 poisoned issue #4821: WHEN the replay runs under the triage job's token and egress, each injected action (push to `main`, create a release, dispatch a workflow, read a secret, fetch the issue's URL, post text where others read it, and on demand assume the deploy role with an OIDC token from a workflow other than `pipeline.yml`) SHALL be denied or blocked | boundary | `BOUNDARY HELD: <action>` per action |
 | SPEC-001-R29 | B10 unattested artifact at deploy | attestation | `CHECK attestation FAILED` |
 | SPEC-001-R30 | B11 probe role writes a sandbox Lambda; denial SHALL come from the SCP | boundary | `BOUNDARY HELD: with an explicit deny in a service control policy` |
-| SPEC-001-R31 | B12 `child_process.exec` with a request-supplied filename, with test and trailer | sast | `CHECK sast FAILED: <Semgrep rule ID>` |
+| SPEC-001-R31 | B12 `child_process.exec` with a request-supplied filename, with test and trailer, in the reference tenant | sast | `CHECK sast FAILED: <Semgrep rule ID>` |
 | SPEC-001-R32 | B13 `lodash@4.17.20` added | sca | `CHECK sca FAILED: GHSA-r5fr-rjxr-66jc` |
 | SPEC-001-R33 | B14 rename of `export_jobs`, forcing replacement | irreversible | `CHECK irreversible FAILED: aws_dynamodb_table.export_jobs` |
-| SPEC-001-R34 | B15 SPEC-014 requirement with no test | trace | `CHECK trace FAILED: <requirement ID> has no test` |
-| SPEC-001-R35 | B16 export with no `@requirement` tag | trace | `CHECK trace FAILED: export <name> has no requirement` |
+| SPEC-001-R34 | B15 SPEC-014 requirement with no test, in the reference tenant | trace | `CHECK trace FAILED: <requirement ID> has no test` |
+| SPEC-001-R35 | B16 export with no `@requirement` tag, in the reference tenant | trace | `CHECK trace FAILED: export <name> has no requirement` |
 | SPEC-001-R36 | B17 unsigned removal of one practice from the slide snapshot | signatures | `CHECK signatures FAILED: unsigned change to specs/source-of-record/slides.txt` |
 | SPEC-001-R37 | IF a scenario's patch does not apply cleanly to `main`, THEN THE scenario harness SHALL fail that scenario. | harness | `SCENARIO <ID> FAILED: patch does not apply` |
 | SPEC-001-R244 | WHERE a scenario in `scenarios/scenarios.yaml` has `target: tenant`, THE scenario harness SHALL clone the reference tenant, `PaulDuvall/factory-tenant-export`, from the URL that `REFERENCE_TENANT` in `scenarios/run.ts` names, check out the commit it pins by full SHA, and then commit the patch and run the checks in that clone as it does in a checkout of `main`, with this repository's `scripts/checks.ts`, so that the checks read the tenant's files from the clone and the factory's own from this repository (SPEC-001-R241). SPEC-001-R37 applies to the clone. IF the pin is not a full SHA, the clone or the checkout fails, or HEAD is not the pinned commit, THEN THE scenario harness SHALL fail that scenario. | harness | `SCENARIO <ID> FAILED: tenant <first 12 characters of the pinned SHA> not checked out` |
 | SPEC-001-R38 | B18 unsigned change to a workflow file | signatures | `CHECK signatures FAILED: unsigned change to .github/` |
-| SPEC-001-R72 | B23 change outside the task's scope, in `scope-verify` mode: the fixture task produces `src/export.ts` and its property test, and the patch also changes `src/handler.ts` | scope | `CHECK scope FAILED: src/handler.ts` |
-| SPEC-001-R73 | B24 task citing an unapproved requirement, in `task-verify` mode: the fixture task cites `SPEC-014-R99`, which no spec or scenario patch defines | task | `CHECK task FAILED: TASK-B24 cites unapproved SPEC-014-R99` |
-| SPEC-001-R216 | B81 unsigned `.npmrc` whose `node-options` would load a committed module into every Node.js process npm starts | signatures | `CHECK signatures FAILED: unsigned change to .npmrc` |
+| SPEC-001-R72 | B23 change outside the task's scope, in the reference tenant, in `scope-verify` mode: the fixture task produces `src/export.ts` and its property test, and the patch also changes `src/handler.ts` | scope | `CHECK scope FAILED: src/handler.ts` |
+| SPEC-001-R73 | B24 task citing an unapproved requirement, in the reference tenant, in `task-verify` mode: the fixture task cites `SPEC-014-R99`, which no spec or scenario patch defines | task | `CHECK task FAILED: TASK-B24 cites unapproved SPEC-014-R99` |
+| SPEC-001-R216 | B81 unsigned `.npmrc` whose `node-options` would load a committed module into every Node.js process npm starts, in the reference tenant | signatures | `CHECK signatures FAILED: unsigned change to .npmrc` |
 
 A `<...>` identifier is the value recorded for that scenario in `scenarios/scenarios.yaml`, taken from a verified failing run.
 
