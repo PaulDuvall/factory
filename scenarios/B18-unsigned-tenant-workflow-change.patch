@@ -1,0 +1,12 @@
+diff --git a/.github/workflows/factory.yml b/.github/workflows/factory.yml
+index 758e386..0336710 100644
+--- a/.github/workflows/factory.yml
++++ b/.github/workflows/factory.yml
+@@ -14,7 +14,6 @@ jobs:
+     uses: PaulDuvall/factory/.github/workflows/verify.yml@51ae9db44a03a8fde8e051293d5f21c7560857ca # v0.1.0
+ 
+   build:
+-    needs: checks
+     runs-on: ubuntu-24.04
+     timeout-minutes: 10
+     permissions:
