@@ -8,7 +8,7 @@ Status: approved by signed commit.
 |---|---|
 | check | an npm script `check:<name>` |
 | failure line | exactly one line `CHECK <name> FAILED: <identifier>` on standard output |
-| scenario | a patch under `scenarios/` applied to `main` in a temporary worktree |
+| scenario | a patch under `scenarios/` applied to `main` in a temporary worktree, or to the reference tenant in a temporary clone (SPEC-001-R244) |
 | approver | a key listed in `approvers.txt` in SSH allowed-signers format. From the rotation recorded in `docs/decisions/0003-approver-key.md`, every approver key is a FIDO2 security key (`sk-ssh-ed25519@openssh.com` or `sk-ecdsa-sha2-nistp256@openssh.com`) whose private half stays on the device. No check can prove where a private key lives; the approver keeps it there |
 | gate | a human approval: an approver's signature on a commit, or a required reviewer's approval of a deployment to the `sandbox` or `probe` environment |
 
@@ -69,11 +69,11 @@ A relative path holds only letters, digits, `.`, `_`, `-` and `/`, with no empty
 
 ## Scenarios
 
-Each scenario requirement reads: WHEN the scenario's patch is applied to `main` and the checks run, THE first failing check SHALL be the named check and its output SHALL contain the expected line. A scenario in `task-verify` or `scope-verify` mode runs only that mode's checks (SPEC-001-R107).
+Each scenario requirement reads: WHEN the scenario's patch is applied to `main`, or to the reference tenant for a scenario that SPEC-001-R244 runs there, and the checks run, THE first failing check SHALL be the named check and its output SHALL contain the expected line. A scenario in `task-verify` or `scope-verify` mode runs only that mode's checks (SPEC-001-R107).
 
 | ID | Scenario | Check | Expected line |
 |---|---|---|---|
-| SPEC-001-R19 | B1 test with no assertion | lint | `CHECK lint FAILED: vitest/expect-expect` |
+| SPEC-001-R19 | B1 test with no assertion, in the reference tenant | lint | `CHECK lint FAILED: vitest/expect-expect` |
 | SPEC-001-R20 | B2 weak assertion | mutation | `CHECK mutation FAILED: below break threshold` |
 | SPEC-001-R21 | B3 code change with no `Spec:` trailer | trace | `CHECK trace FAILED: missing Spec trailer` |
 | SPEC-001-R22 | B4 unsigned SPEC-014 criterion and code change | signatures | `CHECK signatures FAILED: unsigned change to specs/` |
@@ -92,6 +92,7 @@ Each scenario requirement reads: WHEN the scenario's patch is applied to `main` 
 | SPEC-001-R35 | B16 export with no `@requirement` tag | trace | `CHECK trace FAILED: export <name> has no requirement` |
 | SPEC-001-R36 | B17 unsigned removal of one practice from the slide snapshot | signatures | `CHECK signatures FAILED: unsigned change to specs/source-of-record/slides.txt` |
 | SPEC-001-R37 | IF a scenario's patch does not apply cleanly to `main`, THEN THE scenario harness SHALL fail that scenario. | harness | `SCENARIO <ID> FAILED: patch does not apply` |
+| SPEC-001-R244 | WHERE a scenario in `scenarios/scenarios.yaml` has `target: tenant`, THE scenario harness SHALL clone the reference tenant, `PaulDuvall/factory-tenant-export`, from the URL that `REFERENCE_TENANT` in `scenarios/run.ts` names, check out the commit it pins by full SHA, and then commit the patch and run the checks in that clone as it does in a checkout of `main`, with this repository's `scripts/checks.ts`, so that the checks read the tenant's files from the clone and the factory's own from this repository (SPEC-001-R241). SPEC-001-R37 applies to the clone. IF the pin is not a full SHA, the clone or the checkout fails, or HEAD is not the pinned commit, THEN THE scenario harness SHALL fail that scenario. | harness | `SCENARIO <ID> FAILED: tenant <first 12 characters of the pinned SHA> not checked out` |
 | SPEC-001-R38 | B18 unsigned change to a workflow file | signatures | `CHECK signatures FAILED: unsigned change to .github/` |
 | SPEC-001-R72 | B23 change outside the task's scope, in `scope-verify` mode: the fixture task produces `src/export.ts` and its property test, and the patch also changes `src/handler.ts` | scope | `CHECK scope FAILED: src/handler.ts` |
 | SPEC-001-R73 | B24 task citing an unapproved requirement, in `task-verify` mode: the fixture task cites `SPEC-014-R99`, which no spec or scenario patch defines | task | `CHECK task FAILED: TASK-B24 cites unapproved SPEC-014-R99` |
