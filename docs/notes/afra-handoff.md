@@ -8,7 +8,7 @@ Use this page to see how the Agentic Factory Reference Architecture (AFRA) 0.1.0
 |---|---|---|
 | H1 | Name AFRA 0.1.0 in the README and link the conformance file | Done on 2026-12-18 |
 | H2 | Name each practice's slots in `practices.yaml`, and check them | Data done on 2026-12-18. The check is `factory-sls`, since `scripts/checks.ts` is protected |
-| H4 | Record the model on the receipt | Not filed. It conflicts with owner decision D05 (`docs/deviations.md`), which keeps the model `not recorded`. Waits on the owner |
+| H4 | Record the model on the receipt | Filed as `factory-mdl` on 2026-12-18, when the owner chose to revisit D05 (`docs/deviations.md`). It covers producer commits only. Interactive sessions cannot report the model, so their receipts keep `not recorded` |
 | H5 | One form for protected paths in `tenant.json` and `floors.json` | Withdrawn by AFRA as a misread. `tenant.json` names the file that holds the list; `floors.json` sets the paths that list must cover |
 
 ## Baseline gaps
@@ -23,7 +23,7 @@ AFRA's baseline profile has 49 MUST slots. This repository leaves 20 unfilled at
 | `z3-scope` | partial | `who-gets-the-keys-x2r` |
 | `z3-dependency-stockroom` | partial | `factory-dsr` (new) |
 | `z4-check-attestations` | partial | `who-gets-the-keys-e6r` |
-| `z4-receipt` | partial | `who-gets-the-keys-e6r`; the model line waits on H4 |
+| `z4-receipt` | partial | `who-gets-the-keys-e6r`; the model, `factory-mdl` (new) |
 | `z4-signer-isolation` | partial | `factory-sgn` (new) |
 | `z5-deploy-admission` | partial | `who-gets-the-keys-e6r`, then `who-gets-the-keys-g4e` |
 | `z5-release-approval-tiers` | partial | `who-gets-the-keys-g4e` |
