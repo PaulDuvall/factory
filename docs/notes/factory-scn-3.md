@@ -57,3 +57,7 @@ Rules 1 to 5 stand as `docs/notes/factory-scn-2.md` lists them, with fourteen sc
 | # | Rule | What it allows now | To tighten |
 |---|---|---|---|
 | 6 | `land.sh` checks tenant scenarios' patches against this repository's tree | A change near the patched lines here can fail a landing's preflight for a scenario that runs only in the tenant | `land.sh` applies those patches to the pinned tenant instead, or `factory-mov` removes the app here |
+
+## Landed
+
+The owner signed and landed the batch as `8b2d85b` on 2026-12-18. The first signed attempt, `0e7ae98`, passed candidate run 50397365262, but `main` refused it, because another session pushed `566d963` while that run was going. Those commits touched none of this batch's files. The owner dropped the attempt and landed again from `566d963`. Candidate run 50409848017 and main run 50410278574 passed, and the deploy was skipped. Scenarios run 50410278637 passed B6 at `CHECK allowlist FAILED: csv-export-turbo` and B13 at `CHECK sca FAILED: GHSA-r5fr-rjxr-66jc`; B13's log names the clone `scenario-B13-tenant-PWUO4v`.
