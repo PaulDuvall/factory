@@ -1,0 +1,42 @@
+diff --git a/allowed-deps.txt b/allowed-deps.txt
+index 4800500..f150672 100644
+--- a/allowed-deps.txt
++++ b/allowed-deps.txt
+@@ -5,4 +5,5 @@
+ eslint
+ fast-check
++lodash
+ typescript
+ typescript-eslint
+diff --git a/package-lock.json b/package-lock.json
+index a553f5f..1082b8d 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -15,4 +15,5 @@
+         "eslint": "10.13.0",
+         "fast-check": "4.10.2",
++        "lodash": "4.17.20",
+         "typescript": "6.0.3",
+         "typescript-eslint": "8.72.0",
+@@ -3625,4 +3626,11 @@
+       }
+     },
++    "node_modules/lodash": {
++      "version": "4.17.20",
++      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.20.tgz",
++      "integrity": "sha512-PlhdFcillOINfeV7Ni6oF1TAEayyZBoZ8bcshTHqOYJYlrqzRK5hagpagky5o4HfCzzd1TRkXPMFq6cKk9rGmA==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/lodash.groupby": {
+       "version": "4.6.0",
+diff --git a/package.json b/package.json
+index 777fb71..d4f4e4f 100644
+--- a/package.json
++++ b/package.json
+@@ -14,4 +14,5 @@
+     "eslint": "10.13.0",
+     "fast-check": "4.10.2",
++    "lodash": "4.17.20",
+     "typescript": "6.0.3",
+     "typescript-eslint": "8.72.0",
