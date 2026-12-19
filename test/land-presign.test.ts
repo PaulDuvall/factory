@@ -114,7 +114,7 @@ describe("SPEC-001-R213 land.sh tests the moved tree before it asks to sign, and
     expect(pager).toBeGreaterThan(-1);
     expect(pager).toBeLessThan(r.out.indexOf("Preflight: testing the moved tree"));
     const envs = lines(join(repo.stub, "envs"));
-    expect(envs).toHaveLength(5);
+    expect(envs).toHaveLength(6);
     for (const e of envs) expect(e).toMatch(/^unset\|unset\|unset\|\S+\/home$/);
     const at = r.calls.map((c) => c.split(" @ "));
     const dirs = [...new Set(at.map(([, dir]) => dir))];
@@ -126,10 +126,12 @@ describe("SPEC-001-R213 land.sh tests the moved tree before it asks to sign, and
       "npx --no-install eslint -- src/a.ts",
       "npx --no-install vitest run",
       "node scripts/checks.ts trace",
+      // S1 touches a moved file; run.ts checks it where its scenarios run (SPEC-001-R244). S2 touches none.
+      "node scenarios/run.ts --apply-check scenarios/S1.patch",
     ]);
     // Each step saw the moved tree: the staged copy in place and the manifest gone.
     const seen = readFileSync(join(repo.stub, "seen"), "utf8");
-    expect(seen.split("two, staged|\n")).toHaveLength(6);
+    expect(seen.split("two, staged|\n")).toHaveLength(7);
     expect(seen).toContain("npm ci --ignore-scripts --no-audit --no-fund|one\ntwo, staged|\n");
     expect(seen).not.toContain("|manifest");
     expect(r.out).toContain("passed: Node.js 24.22.2 is in >=24.11.0 <25");
@@ -183,11 +185,13 @@ describe("SPEC-001-R213 land.sh tests the moved tree before it asks to sign, and
       expectUnchanged(repo, head);
     });
 
+  // run.ts decides where a patch applies, and test/scenarios.test.ts tests it with git; here the stub node fails it.
   it("SPEC-001-R213 refuses to sign when a scenario patch that touches a moved file no longer applies", { timeout: TIMEOUT }, () => {
     const repo = makeRepo({ ...BATCH, "scenarios/S3.patch": "--- a/docs/b.md\n+++ b/docs/b.md\n@@ -1,2 +1,2 @@\n one\n-two\n+two, patched\n" });
     const head = git(repo, "rev-parse", "HEAD");
-    const r = land(repo, ["proposals/batch"], "n\n");
+    const r = land(repo, ["proposals/batch"], "n\n", { STUB_FAIL_STEP: "--apply-check scenarios/S3.patch" });
     expect(r.status).toBe(1);
+    expect(r.calls.map((c) => c.split(" @ ")[0])).toContain("node scenarios/run.ts --apply-check scenarios/S3.patch");
     expect(r.out).toContain("Preflight failed: git apply --check scenarios/S3.patch. Nothing was signed.");
     expect(r.out).not.toContain("Sign and land?");
     expectUnchanged(repo, head);
@@ -202,8 +206,9 @@ describe("SPEC-001-R213 land.sh tests the moved tree before it asks to sign, and
       "proposals/batch/LAND.txt": `${BATCH["proposals/batch/LAND.txt"] ?? ""}move: S4.patch scenarios/S4.patch\n`,
     });
     const head = git(repo, "rev-parse", "HEAD");
-    const r = land(repo, ["proposals/batch"], "n\n");
+    const r = land(repo, ["proposals/batch"], "n\n", { STUB_FAIL_STEP: "--apply-check scenarios/S4.patch" });
     expect(r.status).toBe(1);
+    expect(r.calls.map((c) => c.split(" @ ")[0])).toContain("node scenarios/run.ts --apply-check scenarios/S4.patch");
     expect(r.out).toContain("Preflight failed: git apply --check scenarios/S4.patch. Nothing was signed.");
     expectUnchanged(repo, head);
   });

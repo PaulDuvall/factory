@@ -83,7 +83,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-001-R210 | `test/land-delivery.test.ts` | test | — |
 | SPEC-001-R211 | `test/cloud-session-setup.test.ts` | test | — |
 | SPEC-001-R212 | `test/producer-script.test.ts` | test | — |
-| SPEC-001-R213 | `test/land-presign.test.ts`, `test/land.test.ts`, `test/pipe-early-exit.test.ts` | test | — |
+| SPEC-001-R213 | `test/land-presign.test.ts`, `test/land.test.ts`, `test/pipe-early-exit.test.ts`, `test/scenarios.test.ts` | test | — |
 | SPEC-001-R214 | `test/hook.test.ts` | test | — |
 | SPEC-001-R215 | `test/checks.test.ts` | workflows | — |
 | SPEC-001-R216 | `test/scenarios.test.ts` | signatures | B81 |

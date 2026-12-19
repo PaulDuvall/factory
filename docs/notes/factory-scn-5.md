@@ -57,3 +57,15 @@ A subagent reviewed the diff against SPEC-001-R213, R244 and R37, given the file
 | `test/land-presign.test.ts` stubs `node`, so it proves that `land.sh` calls the command and honours its exit status, not that a patch applies | Accepted: `test/scenarios.test.ts` tests the command with real git |
 | The command's tenant branch is tested through `applyCheck`, not through the command | Accepted: the command takes the pin from `REFERENCE_TENANT`, a network URL |
 | SPEC-001-R213's list of variables the preflight passes on is shorter than the code's | Not fixed: it was so before this batch |
+
+## Landed
+
+The owner landed the batch on 2026-12-19 as `90d23dc`, signed by an approver key. Each moved file at `90d23dc` is the same blob as its staged copy at `2c0f6f1`, and `land.sh` kept mode `100755`.
+
+| Run | Result |
+|---|---|
+| Candidate run 50513757508, `candidate/land-factory-scn-5` | success |
+| Main run 50514043602 | success; its checks job printed `check signatures passed`; deploy skipped |
+| Scenarios run 50514043452 | success |
+
+The landing ran the earlier `land.sh`, and no scenario patch touches a file the batch moved, so its preflight checked no patch. The new check first runs at the next landing that moves a scenario patch or a file one touches. Loosened rule 6 of `docs/notes/factory-scn-3.md` is closed.
