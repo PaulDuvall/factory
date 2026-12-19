@@ -39,3 +39,19 @@ ESLint on `test/scenarios.test.ts`, `test/scenarios.test.ts` and `test/progress.
 | B9, B11, B14 | They need GitHub Actions or the sandbox account. B14 waits for AWS |
 
 Loosened rules 1 to 6 stand as `docs/notes/factory-scn-2.md` and `docs/notes/factory-scn-3.md` list them, with fifteen scenarios in the tenant.
+
+## Landed
+
+The owner landed the batch on 2026-12-18 as `e1f83a3`, signed by an approver key.
+
+| Run | Result |
+|---|---|
+| Candidate run 50429427733, `candidate/land-factory-scn-4` | success |
+| Main run 50429727193 | success; its checks job printed `check signatures passed`; deploy skipped |
+| Scenarios run 50429727207 | success; B18 at `CHECK signatures FAILED: unsigned change to .github/` |
+
+The B18 result shows the run used the tenant. Its patch changes `.github/workflows/factory.yml`, which only the tenant has, so it could not apply in this repository.
+
+A later agent commit deletes the old patch, `scenarios/B18-unsigned-pipeline-change.patch`. This note said above that nothing else names it. That was wrong: two records of past work still name it, `docs/notes/npmrc-node-options.md` and `docs/decisions/0002-agent-receipt.md`. They describe changes made before this batch, so they stay as written. No check, test or scenario names it.
+
+A second run of `land.sh proposals/factory-scn-4`, after the landing, stopped with `proposals/factory-scn-4/LAND.txt is not a tracked file.` It changed nothing.
