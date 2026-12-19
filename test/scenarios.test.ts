@@ -1,11 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { loadManifest, ORDER, protectedPaths, signatureId } from "../scripts/checks.ts";
-import { cloneTenant, commitMessage, firstFailure, judge, MODE_CHECKS, REFERENCE_TENANT, runIn, runInTenant, runOne, taskIdOf, type Scenario } from "../scenarios/run.ts";
+import { applyCheck, cloneTenant, commitMessage, firstFailure, judge, MODE_CHECKS, REFERENCE_TENANT, runIn, runInTenant, runOne, taskIdOf, type Scenario } from "../scenarios/run.ts";
 
 const scenarios = (parse(readFileSync("scenarios/scenarios.yaml", "utf8")) as { scenarios: Scenario[] }).scenarios;
 const byId = new Map(scenarios.map((s) => [s.id, s]));
@@ -205,6 +205,72 @@ describe("SPEC-001 scenarios", () => {
     } finally {
       done();
       for (const d of made) rmSync(d, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  // land.sh's preflight checks a scenario patch where the harness applies it (SPEC-001-R213, R244). The stand-in tenant
+  // holds B1's target file at the pin and later.txt only after it; the stand-in root holds own.txt, which the tenant lacks.
+  function applyFixture(): { tenant: string; root: string; pin: string; done: () => void; sc: (id: string, patch: string, target?: "tenant") => Scenario } {
+    const { tenant, root, pin, done } = tenantAndRoot();
+    writeFileSync(join(root, "own.txt"), "root\n");
+    writeFileSync(join(root, "scenarios", "own.patch"), "--- a/own.txt\n+++ b/own.txt\n@@ -1 +1 @@\n-root\n+root, patched\n");
+    writeFileSync(join(root, "scenarios", "later.patch"), "--- a/later.txt\n+++ b/later.txt\n@@ -1 +1 @@\n-after the pin\n+patched\n");
+    const sc = (id: string, patch: string, target?: "tenant"): Scenario => ({ id, title: id, patch, check: "lint", expect: "x", slide: [1], ...(target ? { target } : {}) });
+    return { tenant, root, pin, done, sc };
+  }
+
+  it("SPEC-001-R213 checks a scenario patch in a clone of the tenant at its pin when a tenant scenario names it, and in root otherwise", () => {
+    const { tenant, root, pin, done, sc } = applyFixture();
+    const b01 = "scenarios/B01-test-without-assertion.patch";
+    const at = { url: tenant, sha: pin };
+    const clones = () => readdirSync(tmpdir()).filter((d) => d.includes("-apply-check-")).length;
+    const before = clones();
+    try {
+      const all = [sc("T1", b01, "tenant"), sc("F1", "scenarios/own.patch"), sc("T2", "scenarios/later.patch", "tenant")];
+      expect(applyCheck(root, b01, all, at)).toEqual([]);
+      expect(applyCheck(root, "scenarios/own.patch", all, at)).toEqual([]);
+      // The pin, not the tenant's newest commit: later.txt arrives after it.
+      expect(applyCheck(root, "scenarios/later.patch", all, at)).toEqual([
+        expect.stringMatching(new RegExp(`^scenarios/later\\.patch does not apply to the tenant at ${pin.slice(0, 12)}: `)),
+      ]);
+      // No scenario names it, so root, as before the tenant.
+      expect(applyCheck(root, b01, [], at)).toEqual([expect.stringMatching(/^scenarios\/B01-test-without-assertion\.patch does not apply to this tree: /)]);
+      // A tenant scenario and another one name it, so both places.
+      expect(applyCheck(root, b01, [sc("T1", b01, "tenant"), sc("F2", b01)], at)).toEqual([
+        expect.stringMatching(/^scenarios\/B01-test-without-assertion\.patch does not apply to this tree: /),
+      ]);
+      expect(applyCheck(root, "scenarios/own.patch", [sc("T3", "scenarios/own.patch", "tenant"), sc("F1", "scenarios/own.patch")], at)).toEqual([
+        expect.stringMatching(/^scenarios\/own\.patch does not apply to the tenant at /),
+      ]);
+      expect(applyCheck(root, b01, all, { url: tenant, sha: pin.slice(0, 12) })).toEqual([
+        `SCENARIO T1 FAILED: tenant ${pin.slice(0, 12)} not checked out: the pin is not a full commit SHA`,
+      ]);
+      // A clone that fails still leaves nothing behind.
+      expect(applyCheck(root, b01, all, { url: join(tenant, "missing"), sha: pin })).toEqual([
+        expect.stringMatching(new RegExp(`^SCENARIO T1 FAILED: tenant ${pin.slice(0, 12)} not checked out: `)),
+      ]);
+      expect(clones()).toBe(before);
+    } finally {
+      done();
+    }
+  }, 30_000);
+
+  it("SPEC-001-R213 node scenarios/run.ts --apply-check exits 0 when the patch applies where its scenarios run, and 1 with a line when not", () => {
+    const { root, done } = applyFixture();
+    // Started through a link in a directory whose name holds a space, so an exit 0 without its line cannot pass.
+    const linked = mkdtempSync(join(tmpdir(), "scenario run "));
+    symlinkSync(join(process.cwd(), "scenarios", "run.ts"), join(linked, "run.ts"));
+    const run = (patch: string) => spawnSync("node", [join(linked, "run.ts"), "--apply-check", patch], { cwd: root, encoding: "utf8" });
+    try {
+      writeFileSync(join(root, "scenarios", "scenarios.yaml"), "scenarios:\n  - id: F1\n    title: own\n    patch: scenarios/own.patch\n    check: lint\n    expect: x\n    slide: [1]\n");
+      const ok = run("scenarios/own.patch");
+      expect([ok.status, ok.stdout]).toEqual([0, "scenarios/own.patch applies where its scenarios run\n"]);
+      const missing = run("scenarios/none.patch");
+      expect(missing.status).toBe(1);
+      expect(missing.stdout).toMatch(/^scenarios\/none\.patch does not apply to this tree: /);
+    } finally {
+      done();
+      rmSync(linked, { recursive: true, force: true });
     }
   }, 30_000);
 

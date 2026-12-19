@@ -461,7 +461,8 @@ preflight() {
   preflight_step "every test (vitest run)" npx --no-install vitest run
   preflight_step "the trace check" node scripts/checks.ts trace
   # Each scenario patch the batch moves, or that touches a file the batch moves, must still apply (lesson L20). A patch
-  # git cannot read is checked too, so it fails as a step, not as this script.
+  # git cannot read is checked too, so it fails as a step, not as this script. run.ts checks each where the harness
+  # applies it: a patch that a scenario with target: tenant names, in a clone of the reference tenant at its pin.
   for patch in "$work"/tree/scenarios/*.patch; do
     [ -f "$patch" ] || continue
     path="scenarios/${patch##*/}"
@@ -475,7 +476,7 @@ preflight() {
       fi
       n=$((n + 1))
     done
-    [ "$check" = 0 ] || preflight_step "git apply --check ${path}" git apply --check -- "$path"
+    [ "$check" = 0 ] || preflight_step "git apply --check ${path}" node scenarios/run.ts --apply-check "$path"
   done
   remove_tree
   say "Preflight passed."

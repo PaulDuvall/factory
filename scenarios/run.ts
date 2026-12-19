@@ -5,10 +5,13 @@
 // then commits its patch, or nothing, with a Task trailer, and runs only the checks its mode names (SPEC-001-R107).
 // A scenario with `target: tenant` runs the same way in a clone of the reference tenant at its pinned commit, with
 // this checkout's scripts/checks.ts (SPEC-001-R244).
+// `node scenarios/run.ts --apply-check <patch>` checks that one patch applies where its scenarios run, for land.sh's
+// preflight (SPEC-001-R213).
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export interface Scenario {
   id: string;
@@ -107,6 +110,35 @@ export function cloneTenant(id: string, tenant: { url: string; sha: string }, di
   return head === tenant.sha ? undefined : fail(`HEAD is ${head}`);
 }
 
+// Checks that `patch`, a path relative to `root`, applies where the harness applies it: in a clone of the tenant at its
+// pin when a scenario with `target: tenant` names it, and in `root` when no scenario names it or one without that target
+// does. Returns one line for each place it does not apply, and none when it applies everywhere (SPEC-001-R213, R244).
+export function applyCheck(root: string, patch: string, all: readonly Scenario[], tenant: { url: string; sha: string } = REFERENCE_TENANT): string[] {
+  const naming = all.filter((s) => s.patch === patch);
+  const inTenant = naming.filter((s) => s.target === "tenant");
+  const failures: string[] = [];
+  if (inTenant.length < naming.length || naming.length === 0) {
+    const r = sh(["git", "apply", "--check", "--", patch], root);
+    if (r.status !== 0) failures.push(`${patch} does not apply to this tree: ${r.out.trim()}`);
+  }
+  const first = inTenant[0];
+  if (first !== undefined) {
+    const dir = mkdtempSync(join(tmpdir(), `scenario-${first.id}-apply-check-`));
+    try {
+      const failed = cloneTenant(first.id, tenant, dir);
+      if (failed !== undefined) {
+        failures.push(`${failed.line}: ${failed.detail}`);
+      } else {
+        const r = sh(["git", "apply", "--check", "--", join(resolve(root), patch)], dir);
+        if (r.status !== 0) failures.push(`${patch} does not apply to the tenant at ${tenant.sha.slice(0, 12)}: ${r.out.trim()}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  return failures;
+}
+
 // One tenant scenario: a clone at the pinned commit, removed afterwards, checked by this checkout's checks.ts, so the
 // checks read the tenant's files from the clone and the factory's from `root` (SPEC-001-R241, R244).
 export function runInTenant(root: string, s: Scenario, env: NodeJS.ProcessEnv, tenant: { url: string; sha: string } = REFERENCE_TENANT): { result: Outcome; log: string } {
@@ -160,11 +192,18 @@ export function runIn(root: string, dir: string, s: Scenario, env: NodeJS.Proces
   return { result: judge(s, out), log: out };
 }
 
-async function main(filter: string | undefined): Promise<number> {
+async function main(args: readonly string[]): Promise<number> {
   const root = resolve(".");
   const { parse } = await import("yaml");
   const { readFileSync } = await import("node:fs");
   const all = (parse(readFileSync("scenarios/scenarios.yaml", "utf8")) as { scenarios: Scenario[] }).scenarios;
+  if (args[0] === "--apply-check") {
+    const failures = applyCheck(root, args[1] ?? "", all);
+    for (const line of failures) console.log(line);
+    if (failures.length === 0) console.log(`${args[1] ?? ""} applies where its scenarios run`);
+    return failures.length === 0 ? 0 : 1;
+  }
+  const filter = args[0];
   const chosen = all.filter((s) => filter === undefined || s.id === filter);
   if (chosen.length === 0) throw new Error(`no scenario ${filter ?? ""}`);
   const env = { ...process.env, TF_PLUGIN_CACHE_DIR: join(tmpdir(), "tf-plugin-cache"), CHECKPOINT_DISABLE: "1" };
@@ -182,4 +221,16 @@ async function main(filter: string | undefined): Promise<number> {
   return outcomes.some((o) => o.status === "fail") ? 1 : 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await main(process.argv[2]);
+// Run only when Node started this file. Compare real paths, as scripts/checks.ts does: import.meta.url is
+// percent-encoded and resolves links, and process.argv[1] does neither, so comparing the URL with "file://" and the
+// argument ran nothing, and exited 0, for a path with a space or a link. land.sh's preflight would read that exit as a
+// patch that applies (SPEC-001-R213).
+const startedAsProgram = (): boolean => {
+  const arg = process.argv[1];
+  try {
+    return arg !== undefined && realpathSync(arg) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+if (startedAsProgram()) process.exitCode = await main(process.argv.slice(2));
