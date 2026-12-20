@@ -33,3 +33,15 @@ A subagent reviewed the diff against SPEC-001-R41, R213 and R12, given the files
 | Deleting a submodule could leave its work tree unrestored on a rollback | Accepted: this repository has no submodule |
 | No spec row describes the `delete` key | Accepted: `move` has none either; both are tested under SPEC-001-R41 |
 | A deleted directory that held ignored files, such as `infra/sandbox/.terraform/`, keeps them on the owner's machine | Accepted: git does not track them |
+
+## Landed
+
+The owner landed the batch on 2026-12-20 as `31e7817`, signed by an approver key. Each moved file at `31e7817` is the same blob as its staged copy at `ffecd74`, `land.sh` kept mode `100755`, and the commit changes no other path.
+
+| Run | Result |
+|---|---|
+| Candidate run 50666934957, `candidate/land-land-delete` | success |
+| Main run 50672808928 | success; its checks job printed `check signatures passed`; deploy skipped |
+| Scenarios run 50672808938 | success |
+
+The landing ran the earlier `land.sh`, which reads no `delete:` line; this batch had none. The first landing to use them is `factory-mov`.
