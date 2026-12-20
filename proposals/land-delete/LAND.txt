@@ -1,0 +1,12 @@
+# Owner request of 2026-12-20: start factory-mov. Removing the export app means deleting protected files, src/'s app
+# aside: specs/SPEC-014-export-latency.md and infra/sandbox/. land.sh could only move files, and no protected file had
+# ever been deleted here. A batch's LAND.txt may now hold delete lines: each names a tracked file or directory outside
+# proposals/ and .git/, which the signed commit removes. The review lists each with its file count, and a delete makes
+# the preflight check every scenario patch. Notes: docs/notes/land-delete.md.
+message: land.sh: a batch may delete tracked paths with delete lines (owner, 2026-12-20)
+spec: SPEC-001-R41
+spec: SPEC-001-R213
+move: SPEC-001-delivery-pipeline.md specs/SPEC-001-delivery-pipeline.md
+move: scripts/bootstrap/land.sh scripts/bootstrap/land.sh
+move: test/land.test.ts test/land.test.ts
+move: test/land-presign.test.ts test/land-presign.test.ts
