@@ -236,6 +236,20 @@ describe("SPEC-001-R213 land.sh tests the moved tree before it asks to sign, and
     expectUnchanged(repo, head);
   });
 
+  // A deleted file can be one a patch needs, so a delete checks every patch, as moving run.ts does.
+  it("SPEC-001-R213 checks every scenario patch when the batch deletes a path", { timeout: TIMEOUT }, () => {
+    const repo = makeRepo({ ...BATCH, "docs/d.md": "four\n", "proposals/batch/LAND.txt": `${BATCH["proposals/batch/LAND.txt"] ?? ""}delete: docs/d.md\n` });
+    const head = git(repo, "rev-parse", "HEAD");
+    const r = land(repo, ["proposals/batch"], "n\nn\n");
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("You chose not to sign.");
+    expect(r.calls.filter((c) => c.includes("--apply-check")).map((c) => c.split(" @ ")[0])).toEqual([
+      "node scenarios/run.ts --apply-check scenarios/S1.patch",
+      "node scenarios/run.ts --apply-check scenarios/S2.patch",
+    ]);
+    expectUnchanged(repo, head);
+  });
+
   // --to-main signs nothing: it checks the candidate run, moves main and watches main's run.
   function toMain(extra: NodeJS.ProcessEnv, jobs?: string, states: string[] = ["in_progress waiting", "in_progress in_progress"]): Result {
     const repo = makeRepo();
