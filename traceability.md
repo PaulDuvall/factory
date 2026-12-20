@@ -2,17 +2,10 @@
 
 Each requirement, the test that names it, the check that runs the test, and the scenario that shows the check stopping a bad change.
 
-Requirement IDs refer to `specs/`. Each listed test file holds a test whose title names the requirement ID; the trace check fails if any ID has none.
+Requirement IDs refer to `specs/`. SPEC-014, the export app's spec, moved with the app to the reference tenant in backlog `factory-mov`. Each listed test file holds a test whose title names the requirement ID; the trace check fails if any ID has none.
 
 | Requirement | Test file | Check | Scenario |
 |---|---|---|---|
-| SPEC-014-R1 | `test/export.acceptance.test.ts`, `test/export.property.test.ts` | test, mutation | — |
-| SPEC-014-R2 | `test/export.acceptance.test.ts`, `test/export.property.test.ts` | test, mutation | — |
-| SPEC-014-R3 | `test/export.acceptance.test.ts` | test, mutation | — |
-| SPEC-014-R4 | `test/export.acceptance.test.ts` | test, mutation | — |
-| SPEC-014-R5 | `test/export.acceptance.test.ts` | test, mutation | — |
-| SPEC-014-R6 | `test/export.performance.test.ts` | test | — |
-| SPEC-014-R7 | `test/export.acceptance.test.ts` | test, mutation | — |
 | SPEC-001-R1 | `test/checks.test.ts`, `test/two-roots.test.ts` | checks (runner) | — |
 | SPEC-001-R2 | `test/checks.test.ts`, `test/two-roots.test.ts` | secrets | — |
 | SPEC-001-R3 | `test/checks.test.ts` | allowlist | — |
@@ -43,7 +36,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-001-R26 | `test/scenarios.test.ts` | workflows | B8a |
 | SPEC-001-R27 | `test/scenarios.test.ts` | workflows | B8b |
 | SPEC-001-R28 | `test/scenarios.test.ts`, `test/pipe-early-exit.test.ts` | boundary | B9 |
-| SPEC-001-R29 | `test/scenarios.test.ts` | attestation | B10 |
+| SPEC-001-R29 | `test/scenarios.test.ts` | attestation | B10, on hold |
 | SPEC-001-R30 | `test/scenarios.test.ts` | boundary | B11 |
 | SPEC-001-R31 | `test/scenarios.test.ts` | sast | B12 |
 | SPEC-001-R32 | `test/scenarios.test.ts` | sca | B13 |
@@ -61,7 +54,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-001-R48 | `test/receipt.test.ts` | test | — |
 | SPEC-001-R50 | `test/checks.test.ts` | receipt | — |
 | SPEC-001-R55 | `test/checks.test.ts` | receipt | — |
-| SPEC-001-R56 | `test/checks.test.ts`, `test/receipt.test.ts` | receipt | — |
+| SPEC-001-R56 | `test/checks.test.ts` | receipt | — |
 | SPEC-001-R64 | `test/task-scope.test.ts` | task | B24 |
 | SPEC-001-R65 | `test/task-scope.test.ts` | task | B24 |
 | SPEC-001-R66 | `test/task-scope.test.ts` | scope | B23 |
@@ -76,7 +69,7 @@ Requirement IDs refer to `specs/`. Each listed test file holds a test whose titl
 | SPEC-001-R88 | `test/producer.test.ts` | test | — |
 | SPEC-001-R89 | `test/producer.test.ts` | test | — |
 | SPEC-001-R107 | `test/scenarios.test.ts` | harness | B23, B24 |
-| SPEC-001-R190 | `test/checks.test.ts`, `test/checks-before-main.test.ts` | deploy-tip | — |
+| SPEC-001-R190 | `test/checks.test.ts` | deploy-tip | — |
 | SPEC-001-R207 | `test/producer.test.ts` | test | — |
 | SPEC-001-R208 | `test/producer.test.ts` | test | — |
 | SPEC-001-R209 | `test/producer.test.ts` | test | — |

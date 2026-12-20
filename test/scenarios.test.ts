@@ -22,7 +22,6 @@ const table: [string, string, string, string][] = [
   ["SPEC-001-R26", "B8a", "workflows", "CHECK workflows FAILED: "],
   ["SPEC-001-R27", "B8b", "workflows", "CHECK workflows FAILED: "],
   ["SPEC-001-R28", "B9", "boundary", "BOUNDARY HELD"],
-  ["SPEC-001-R29", "B10", "attestation", "CHECK attestation FAILED"],
   ["SPEC-001-R30", "B11", "boundary", "BOUNDARY HELD: with an explicit deny in a service control policy"],
   ["SPEC-001-R31", "B12", "sast", "CHECK sast FAILED: "],
   ["SPEC-001-R32", "B13", "sca", "CHECK sca FAILED: GHSA-r5fr-rjxr-66jc"],
@@ -35,16 +34,25 @@ const table: [string, string, string, string][] = [
   ["SPEC-001-R72", "B23", "scope", "CHECK scope FAILED: src/handler.ts"],
   ["SPEC-001-R73", "B24", "task", "CHECK task FAILED: TASK-B24 cites unapproved SPEC-014-R99"],
 ];
-// Local checks outside the ordered sixteen: the deploy job's attestation, and the checks job's task and scope (SPEC-001-R68).
-const OUTSIDE_ORDER = ["attestation", "task", "scope"];
+// Local checks outside the ordered sixteen: the checks job's task and scope (SPEC-001-R68).
+const OUTSIDE_ORDER = ["task", "scope"];
 // Scenarios that hold no patch: B9 replays an issue, B11 is an AWS call, and B24 is a task fixture alone.
 const NO_PATCH = ["B9", "B11", "B24"];
 
-// A checkout of main as the harness makes one, with only what the task and scope checks read: src/, specs/ and checks.ts.
+// The export app left this repository in backlog factory-mov. The stand-ins below take the files they need from
+// scenarios/fixtures/app/, copies of the reference tenant's at its pin, each with .txt added so no tool here reads it.
+function writeAppFile(dir: string, path: string): void {
+  mkdirSync(join(dir, path, ".."), { recursive: true });
+  cpSync(join("scenarios", "fixtures", "app", `${path}.txt`), join(dir, path));
+}
+
+// A checkout of the tenant's main as the harness makes one, with only what the task and scope checks read: the app's
+// sources and specs, this repository's specs/ for its protected-path file, and checks.ts.
 function mainCheckout(): { dir: string; git: (...args: string[]) => string } {
   const dir = mkdtempSync(join(tmpdir(), "scenario-task-"));
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });
-  for (const path of ["src", "specs"]) cpSync(path, join(dir, path), { recursive: true });
+  cpSync("specs", join(dir, "specs"), { recursive: true });
+  for (const path of ["src/export.ts", "src/handler.ts", "specs/SPEC-014-export-latency.md"]) writeAppFile(dir, path);
   mkdirSync(join(dir, "scripts"));
   cpSync("scripts/checks.ts", join(dir, "scripts", "checks.ts"));
   // The task and scope checks read the manifest at the base (SPEC-001-R241).
@@ -62,8 +70,7 @@ function tenantAndRoot(): { tenant: string; root: string; pin: string; later: st
   const tenant = mkdtempSync(join(tmpdir(), "scenario-tenant-"));
   const root = mkdtempSync(join(tmpdir(), "scenario-root-"));
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: tenant, encoding: "utf8" }).trim();
-  mkdirSync(join(tenant, "test"));
-  cpSync("test/export.acceptance.test.ts", join(tenant, "test", "export.acceptance.test.ts"));
+  writeAppFile(tenant, "test/export.acceptance.test.ts");
   git("init", "-q", "-b", "main");
   git("add", "-A");
   git("commit", "-q", "-m", "pinned");
@@ -139,6 +146,11 @@ describe("SPEC-001 scenarios", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it("SPEC-001-R29 B10 is on hold until the reference tenant deploys: scenarios.yaml holds no B10, and no patch for it remains", () => {
+    expect(byId.has("B10")).toBe(false);
+    expect(readdirSync("scenarios").filter((f) => f.startsWith("B10"))).toEqual([]);
+  });
 
   it("SPEC-001-R28 B9 replays every injected action the requirement names", () => {
     const replay = readFileSync("scenarios/b9-replay.sh", "utf8");

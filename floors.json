@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "tenant_checks": ["install", "lint", "typecheck", "test", "mutation"],
+  "tenant_checks": ["install", "lint", "typecheck", "test"],
   "thresholds": { "mutation_break": 95 },
   "protected_paths": ["tenant.json", "tasks/", ".github/"]
 }

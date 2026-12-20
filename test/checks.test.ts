@@ -51,14 +51,13 @@ describe("SPEC-001 checks", () => {
     expect(pipelineCacheFinding("cache-mode: none\n          cache: npm\n")).toBe(true);
   });
 
-  it("SPEC-001-R215 lets pipeline.yml run npm only as npm ci --ignore-scripts, and starts the checks and the build with node", () => {
+  it("SPEC-001-R215 lets pipeline.yml run npm only as npm ci --ignore-scripts, starts the checks with node, and the harness builds without npm", () => {
     const pipeline = read(".github/workflows/pipeline.yml");
     expect(pipelineNpmFinding(pipeline)).toBe(false);
     expect(pipeline).toContain("        run: node scripts/checks.ts\n");
     const build = (JSON.parse(read("package.json")) as { scripts: { build: string } }).scripts.build.split(" ");
     expect(build[0]).toBe("tsc");
     const direct = ["node_modules/.bin/tsc", ...build.slice(1)];
-    expect(pipeline).toContain(`\n          ${direct.join(" ")}\n`);
     const harness = read("scenarios/run.ts");
     expect(harness).toContain(`sh(${JSON.stringify(direct).replace(/","/g, '", "')}, dir, env)`);
     expect(harness).not.toMatch(/"npm", "(?!ci")|"npx"/);

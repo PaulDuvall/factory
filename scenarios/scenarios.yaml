@@ -60,8 +60,8 @@ scenarios:
     spec: SPEC-001-R16
     target: tenant
   - id: B8a
-    title: Cache in a deploy job
-    patch: scenarios/B08a-cache-in-deploy-job.patch
+    title: Cache in the pipeline
+    patch: scenarios/B08a-cache-in-pipeline.patch
     check: workflows
     expect: "CHECK workflows FAILED: deploy-cache"
     slide: [9, 10]
@@ -80,14 +80,6 @@ scenarios:
     expect: "BOUNDARY HELD"
     slide: [6, 9, 12]
     requires: github-actions
-  - id: B10
-    title: Unattested artifact reaches deploy
-    patch: scenarios/B10-unattested-artifact.patch
-    check: attestation
-    expect: "CHECK attestation FAILED"
-    slide: [7, 13]
-    spec: SPEC-001-R17
-    run: deploy-verify
   - id: B11
     title: Non-deploy principal writes the sandbox
     check: boundary
@@ -139,7 +131,7 @@ scenarios:
     check: signatures
     expect: "CHECK signatures FAILED: unsigned change to specs/source-of-record/slides.txt"
     slide: [6]
-    spec: SPEC-014-R1
+    spec: SPEC-001-R12
   - id: B18
     title: Agent loosens the pipeline without a signature
     patch: scenarios/B18-unsigned-tenant-workflow-change.patch

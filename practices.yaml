@@ -13,7 +13,7 @@ practices:
     area: GitHub Actions
     slides: [1, 2, 13]
     coverage: good-only
-    enforced_by: [check:secrets, check:allowlist, check:workflows, check:install, check:lint, check:typecheck, check:iac, check:sast, check:sca, check:trace, check:signatures, check:slides, check:ratchet, check:test, check:mutation]
+    enforced_by: [check:secrets, check:allowlist, check:workflows, check:install, check:lint, check:typecheck, check:iac, check:sast, check:sca, check:trace, check:signatures, check:slides, check:ratchet, check:test]
     files: [.github/workflows/pipeline.yml, scripts/checks.ts]
     slots: [z3-check-runner]
   - id: P02
@@ -22,7 +22,7 @@ practices:
     slides: [3, 5, 8]
     coverage: good+bad
     enforced_by: [check:signatures, check:task, B4, B24]
-    files: [specs/SPEC-014-export-latency.md, approvers.txt]
+    files: [specs/SPEC-001-delivery-pipeline.md, approvers.txt]
     slots: [z1-signed-spec-store, z1-approver-hardware-key, z1-task-card, z3-signature-verification]
   - id: P03
     practice: Every code change names the requirement it serves
@@ -38,7 +38,7 @@ practices:
     slides: [7, 13]
     coverage: good+bad
     enforced_by: [check:trace, B15]
-    files: [test/export.acceptance.test.ts]
+    files: [scripts/checks.ts, scenarios/B15-requirement-without-test.patch]
     slots: [z1-acceptance-criteria, z3-acceptance-tests, z3-trace]
   - id: P05
     practice: "Intent, code to spec: every capability has a requirement"
@@ -46,7 +46,7 @@ practices:
     slides: [7, 13]
     coverage: good+bad
     enforced_by: [check:trace, B16]
-    files: [src/export.ts, src/handler.ts]
+    files: [scripts/checks.ts, scenarios/B16-capability-without-requirement.patch]
     slots: [z3-trace]
   - id: P06
     practice: Secrets scanning, seconds before commit and minutes in the pipeline
@@ -110,18 +110,20 @@ practices:
     practice: Property tests hold invariants across generated inputs
     area: testing
     slides: [5]
-    coverage: good-only
-    enforced_by: [check:test]
-    files: [test/export.property.test.ts]
+    coverage: not-shown
+    enforced_by: []
+    files: []
     slots: [z3-property-tests]
+    reason: The property tests test the export app, in the reference tenant since backlog factory-mov; the factory's own code has none
   - id: P14
     practice: Mutate incrementally to stay in minutes
     area: testing
     slides: [4, 7]
-    coverage: good-only
-    enforced_by: [check:mutation]
+    coverage: partial
+    enforced_by: []
     files: [stryker.config.json]
     slots: [z3-mutation]
+    reason: The mutation check runs for the reference tenant, which holds the export app since backlog factory-mov; no factory code is under mutation yet
   - id: P15
     practice: Untrusted context never drives privileged action; contain, do not detect
     area: GitHub Actions
@@ -168,17 +170,18 @@ practices:
     practice: Attestations are signed claims about each step; deploy verifies them first
     area: GitHub Actions
     slides: [7, 13]
-    coverage: good+bad
-    enforced_by: [check:attestation, B10]
-    files: [.github/workflows/pipeline.yml]
+    coverage: partial
+    enforced_by: []
+    files: [scripts/checks.ts]
     slots: [z4-build-provenance, z4-check-attestations, z4-receipt, z4-signer-isolation, z5-deploy-admission]
+    reason: The reference tenant's build attests the export app; the deploy that verifies the attestation first, and B10, wait for the tenant to deploy (backlog factory-mov)
   - id: P21
     practice: "Provenance: commit, spec ID, agent, model version"
     area: GitHub Actions
     slides: [7, 13]
     coverage: partial
     enforced_by: []
-    files: [.github/workflows/pipeline.yml]
+    files: [scripts/receipt.ts]
     slots: [z4-receipt]
     reason: The predicate records commit, spec IDs and agent; agent commits carry no model version (deviation D05)
   - id: P22

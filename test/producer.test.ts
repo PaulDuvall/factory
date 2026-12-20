@@ -233,7 +233,6 @@ describe("SPEC-001 runner producer (Tracer 2, T2)", () => {
     });
     expect(roles).toEqual([
       ["issue-triage.yml", "role-to-assume", "${{ secrets.TRIAGE_ROLE_ARN }}"],
-      ["pipeline.yml", "role-to-assume", "${{ secrets.DEPLOY_ROLE_ARN }}"],
       ["producer.yml", "role-to-assume", "${{ secrets.PRODUCER_ROLE_ARN }}"],
       ["scenarios.yml", "role-to-assume", "${{ secrets.PROBE_ROLE_ARN }}"],
       ["scenarios.yml", "DEPLOY_ROLE_ARN", "${{ secrets.DEPLOY_ROLE_ARN }}"],
