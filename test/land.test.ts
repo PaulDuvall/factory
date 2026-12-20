@@ -150,6 +150,45 @@ describe("SPEC-001-R41 land.sh lands a staged batch through a candidate branch",
     expect(r.out).toContain("Deleted candidate/land-batch.");
   }, TIMEOUT);
 
+  it("SPEC-001-R41 deletes each path a delete line names, a file or a directory, in the same signed commit, and lists it in the review", () => {
+    const repo = makeRepo({
+      ...BATCH, "old/a.txt": "a\n", "old/sub/b.txt": "b\n",
+      "proposals/batch/LAND.txt": `${MANIFEST}delete: old\ndelete: docs/a.md\n`,
+    });
+    const before = git(repo, "rev-parse", "HEAD");
+    const r = land(repo, ["proposals/batch"], "n\ny\n");
+    expect(r).toMatchObject({ status: 0 });
+    expect(git(repo, "rev-parse", "HEAD^")).toBe(before);
+    expect(r.stdout).toContain("Deletes:\n  old, 2 tracked files\n  docs/a.md, 1 tracked file\n");
+    expect(r.stdout.indexOf("Deletes:")).toBeLessThan(r.stdout.indexOf("Sign and land? [y/N]"));
+    expect(git(repo, "ls-tree", "-r", "--name-only", "HEAD").split("\n")).toEqual([
+      ".github/workflows/pipeline.yml", ".gitignore", "approvers.txt", "package.json", "scripts/tool/new.sh", "specs/SPEC-001-delivery-pipeline.md",
+    ]);
+    expect(existsSync(join(repo.work, "old"))).toBe(false);
+    expect(git(repo, "status", "--porcelain")).toBe("");
+    expect(originRef(repo, "main")).toBe(git(repo, "rev-parse", "HEAD"));
+  }, TIMEOUT);
+
+  it("SPEC-001-R41 warns when a delete removes approvers.txt or specs/protected-paths.txt, and refuses owner-apply naming a script the batch deletes", () => {
+    const repo = makeRepo({
+      ...BATCH, "specs/protected-paths.txt": "specs/\n", "scripts/bootstrap/apply.sh": "echo apply\n",
+      "proposals/batch/LAND.txt": `${MANIFEST}delete: approvers.txt\ndelete: specs/protected-paths.txt\n`,
+    });
+    let head = git(repo, "rev-parse", "HEAD");
+    let r = land(repo, ["proposals/batch"], "n\nn\n");
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("Warning: this deletes approvers.txt, the keys that may sign approver commits.");
+    expect(r.out).toContain("Warning: this deletes specs/protected-paths.txt, the paths that need an approver's signature.");
+    expect(r.out).toContain("You chose not to sign.");
+    expectUnchanged(repo, head);
+    writeFiles(repo.work, { "proposals/batch/LAND.txt": `${MANIFEST}owner-apply: scripts/bootstrap/apply.sh\ndelete: scripts/bootstrap\n` });
+    head = commitAll(repo, "test: owner-apply names a deleted script");
+    r = land(repo, ["proposals/batch"], "n\nn\n");
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("names owner-apply scripts/bootstrap/apply.sh, which the batch deletes.");
+    expectUnchanged(repo, head);
+  }, TIMEOUT);
+
   it("SPEC-001-R41 refuses a manifest with .., an absolute path, a proposals/ or .git/ destination, an untracked source, an unknown key or a control character, and runs and changes nothing", () => {
     const repo = makeRepo();
     writeFileSync(join(repo.work, "proposals/batch/ignored.local"), "ignored, so not tracked\n");
@@ -165,6 +204,15 @@ describe("SPEC-001-R41 land.sh lands a staged batch through a candidate branch",
       ["run: touch pwned", /unknown key "run"/],
       ["spec: SPEC-001-R41\u001b[1A\u001b[2K", /proposals\/batch\/LAND\.txt line 7 holds a control character or a byte outside printable ASCII/],
       ["requires: specs/SPEC-001-delivery-pipeline.md SPEC-001-R99", /Precondition failed: specs\/SPEC-001-delivery-pipeline\.md does not contain "SPEC-001-R99"/],
+      ["delete: ../docs", /\.\.\/docs is not a plain relative path/],
+      ["delete: proposals/batch/scripts/new.sh", /proposals\/batch\/scripts\/new\.sh is under proposals\//],
+      ["delete: .git/config", /\.git\/config is under \.git\//],
+      ["delete: docs/missing.md", /docs\/missing\.md is not tracked on main/],
+      ["delete: docs/a.md\ndelete: docs/a.md", /docs\/a\.md overlaps docs\/a\.md, which another delete line names/],
+      ["delete: docs/a.md\ndelete: docs", /docs overlaps docs\/a\.md, which another delete line names/],
+      ["delete: docs\ndelete: docs/a.md", /docs\/a\.md overlaps docs, which another delete line names/],
+      ["delete: .github/workflows/pipeline.yml", /\.github\/workflows\/pipeline\.yml is moved into \.github\/workflows\/pipeline\.yml, which the batch deletes/],
+      ["delete: .github", /\.github\/workflows\/pipeline\.yml is moved into \.github, which the batch deletes/],
     ];
     for (const [line, message] of cases) {
       writeFiles(repo.work, { "proposals/batch/LAND.txt": `${MANIFEST.replace("message: spec: land the test batch", "message: $(touch pwned) `touch pwned`")}${line}\n` });

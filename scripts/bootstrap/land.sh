@@ -15,9 +15,9 @@ usage() {
   echo "       scripts/bootstrap/land.sh --delivery candidate/<task>"
   echo "       scripts/bootstrap/land.sh --lockfile <package>"
   echo "  Lands one staged batch, for example proposals/phase-1, as one signed commit. It reads <batch dir>/LAND.txt,"
-  echo "  moves each file into place, tests the moved tree in a temporary worktree (Node.js version, npm ci, tsc, ESLint"
-  echo "  on the moved code, every test, the trace check and the scenario patches that touch a moved file), shows the"
-  echo "  diff and asks before signing. Then it pushes that commit to"
+  echo "  moves each file into place, deletes each path a delete line names, tests the moved tree in a temporary"
+  echo "  worktree (Node.js version, npm ci, tsc, ESLint on the moved code, every test, the trace check and the scenario"
+  echo "  patches that touch a moved file), shows the diff and asks before signing. Then it pushes that commit to"
   echo "  candidate/land-<batch name>, waits for its pipeline run, pushes the same commit to main and deletes the"
   echo "  candidate branch. main only moves to a commit whose checks passed (SPEC-001-R41)."
   echo "  --stop-before-main  stop once the candidate run passes, and print the --to-main command that finishes"
@@ -463,8 +463,10 @@ preflight() {
   # Each scenario patch the batch moves, or that touches a file the batch moves, must still apply (lesson L20). A patch
   # git cannot read is checked too, so it fails as a step, not as this script. run.ts checks each where the harness
   # applies it: a patch that a scenario with target: tenant names, in a clone of the reference tenant at its pin.
-  # run.ts holds that pin and scenarios.yaml each scenario's target, so a batch that moves either checks every patch.
+  # run.ts holds that pin and scenarios.yaml each scenario's target, so a batch that moves either, or deletes anything a
+  # patch could touch, checks every patch.
   every=0
+  [ "$delete_count" = 0 ] || every=1
   n=0
   while [ "$n" -lt "$move_count" ]; do
     case "$(lowercase "${move_dests[$n]}")" in scenarios/run.ts|scenarios/scenarios.yaml) every=1 ;; esac
@@ -669,6 +671,7 @@ npm_cache=""
 delivery_branch=""
 move_count=0
 move_dests=()
+delete_count=0
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/land.XXXXXX")"
 moved=0
@@ -950,6 +953,9 @@ require_strings=()
 move_count=0
 move_srcs=()
 move_dests=()
+delete_count=0
+delete_paths=()
+delete_files=()
 line_no=0
 while IFS= read -r line || [ -n "$line" ]; do
   line_no=$((line_no + 1))
@@ -1021,12 +1027,33 @@ while IFS= read -r line || [ -n "$line" ]; do
       move_dests[$move_count]="$dest"
       move_count=$((move_count + 1))
       ;;
+    delete)
+      plain_path "$value" || fail "${manifest} line ${line_no}: ${value} is not a plain relative path."
+      case "/$(lowercase "$value")/" in
+        /proposals/*) fail "${manifest} line ${line_no}: ${value} is under proposals/. The batch's own files leave by moves." ;;
+        */.git/*) fail "${manifest} line ${line_no}: ${value} is under .git/." ;;
+      esac
+      [ -n "$(git ls-files -- "$value")" ] || fail "${manifest} line ${line_no}: ${value} is not tracked on main."
+      # One delete line must not name, hold or lie under another: git rm would fail on the second.
+      i=0
+      while [ "$i" -lt "$delete_count" ]; do
+        case "$(lowercase "${delete_paths[$i]}")/" in
+          "$(lowercase "$value")"/*) fail "${manifest} line ${line_no}: ${value} overlaps ${delete_paths[$i]}, which another delete line names." ;;
+        esac
+        case "$(lowercase "$value")/" in
+          "$(lowercase "${delete_paths[$i]}")"/*) fail "${manifest} line ${line_no}: ${value} overlaps ${delete_paths[$i]}, which another delete line names." ;;
+        esac
+        i=$((i + 1))
+      done
+      delete_paths[$delete_count]="$value"
+      delete_count=$((delete_count + 1))
+      ;;
     owner-apply)
       [ -z "$owner_apply" ] || fail "${manifest} line ${line_no}: there may be at most one owner-apply line."
       owner_apply_path "$value" || fail "${manifest} line ${line_no}: ${value} is not a script directly under scripts/bootstrap/."
       owner_apply="$value"
       ;;
-    *) fail "${manifest} line ${line_no} has the unknown key \"${key}\". The keys are message, spec, requires, move and owner-apply." ;;
+    *) fail "${manifest} line ${line_no} has the unknown key \"${key}\". The keys are message, spec, requires, move, delete and owner-apply." ;;
   esac
 done <<EOF
 $manifest_text
@@ -1043,9 +1070,28 @@ if [ -n "$owner_apply" ]; then
     100644|100755) found=1 ;;
   esac
   [ "$found" = 1 ] || fail "${manifest} names owner-apply ${owner_apply}, which is neither on main nor moved by the batch."
+  i=0
+  while [ "$i" -lt "$delete_count" ]; do
+    case "$(lowercase "$owner_apply")/" in
+      "$(lowercase "${delete_paths[$i]}")"/*) fail "${manifest} names owner-apply ${owner_apply}, which the batch deletes." ;;
+    esac
+    i=$((i + 1))
+  done
 fi
 [ "$spec_count" -gt 0 ] || fail "${manifest} has no spec line."
-[ "$move_count" -gt 0 ] || fail "${manifest} has no move line."
+[ $((move_count + delete_count)) -gt 0 ] || fail "${manifest} has no move or delete line."
+# A move into a path the batch deletes would be deleted with it.
+i=0
+while [ "$i" -lt "$move_count" ]; do
+  n=0
+  while [ "$n" -lt "$delete_count" ]; do
+    case "$(lowercase "${move_dests[$i]}")/" in
+      "$(lowercase "${delete_paths[$n]}")"/*) fail "${manifest}: ${move_dests[$i]} is moved into ${delete_paths[$n]}, which the batch deletes." ;;
+    esac
+    n=$((n + 1))
+  done
+  i=$((i + 1))
+done
 
 others=""
 while IFS= read -r tracked_file; do
@@ -1149,6 +1195,12 @@ while [ "$i" -lt "$move_count" ]; do
   git mv -f -- "${batch}/${move_srcs[$i]}" "$dest"
   i=$((i + 1))
 done
+i=0
+while [ "$i" -lt "$delete_count" ]; do
+  delete_files[$i]="$(git ls-files -- "${delete_paths[$i]}" | wc -l | tr -d ' ')"
+  git rm -r -q -- "${delete_paths[$i]}"
+  i=$((i + 1))
+done
 git rm -q -- "$manifest"
 left="$(git ls-files -- "${batch}/")"
 [ -z "$left" ] || fail "${batch} still holds tracked files after the moves:" "$left"
@@ -1159,7 +1211,7 @@ while [ "$i" -lt "$spec_count" ]; do
   i=$((i + 1))
 done
 
-# The index must hold only the destinations and the batch leaving proposals/.
+# The index must hold only the destinations, the deleted paths and the batch leaving proposals/.
 : > "$work/order"
 i=0
 while [ "$i" -lt "$move_count" ]; do
@@ -1171,6 +1223,15 @@ while IFS= read -r staged_path; do
   case "$staged_path" in
     "$batch"/*) continue ;;
   esac
+  deleted=0
+  i=0
+  while [ "$i" -lt "$delete_count" ]; do
+    case "$staged_path" in
+      "${delete_paths[$i]}"|"${delete_paths[$i]}"/*) deleted=1 ;;
+    esac
+    i=$((i + 1))
+  done
+  [ "$deleted" = 0 ] || continue
   grep -qxF -- "$staged_path" "$work/order" || fail "The index holds a change to ${staged_path}, which ${manifest} does not move."
 done <<EOF
 $(git diff --cached --name-only --no-renames)
@@ -1185,10 +1246,18 @@ while [ "$i" -lt "$spec_count" ]; do
   i=$((i + 1))
 done
 [ -z "$owner_apply" ] || say "Owner apply: run ${owner_apply} before approving main's deploy. land.sh will say when."
-say "Moves:"
+[ "$move_count" = 0 ] || say "Moves:"
 i=0
 while [ "$i" -lt "$move_count" ]; do
   say "  ${batch}/${move_srcs[$i]} -> ${move_dests[$i]}"
+  i=$((i + 1))
+done
+[ "$delete_count" = 0 ] || say "Deletes:"
+i=0
+while [ "$i" -lt "$delete_count" ]; do
+  unit=files
+  [ "${delete_files[$i]}" != 1 ] || unit=file
+  say "  ${delete_paths[$i]}, ${delete_files[$i]} tracked ${unit}"
   i=$((i + 1))
 done
 i=0
@@ -1196,6 +1265,16 @@ while [ "$i" -lt "$move_count" ]; do
   case "$(lowercase "${move_dests[$i]}")" in
     approvers.txt) say "Warning: this changes approvers.txt, the keys that may sign approver commits." ;;
     specs/protected-paths.txt) say "Warning: this changes specs/protected-paths.txt, the paths that need an approver's signature." ;;
+  esac
+  i=$((i + 1))
+done
+i=0
+while [ "$i" -lt "$delete_count" ]; do
+  case "approvers.txt/" in
+    "$(lowercase "${delete_paths[$i]}")"/*) say "Warning: this deletes approvers.txt, the keys that may sign approver commits." ;;
+  esac
+  case "specs/protected-paths.txt/" in
+    "$(lowercase "${delete_paths[$i]}")"/*) say "Warning: this deletes specs/protected-paths.txt, the paths that need an approver's signature." ;;
   esac
   i=$((i + 1))
 done
