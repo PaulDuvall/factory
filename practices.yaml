@@ -114,7 +114,7 @@ practices:
     enforced_by: []
     files: []
     slots: [z3-property-tests]
-    reason: The property tests test the export app, in the reference tenant since backlog factory-mov; the factory's own code has none
+    reason: They moved with the export app to the reference tenant (factory-mov)
   - id: P14
     practice: Mutate incrementally to stay in minutes
     area: testing
@@ -123,7 +123,7 @@ practices:
     enforced_by: []
     files: [stryker.config.json]
     slots: [z3-mutation]
-    reason: The mutation check runs for the reference tenant, which holds the export app since backlog factory-mov; no factory code is under mutation yet
+    reason: Only the reference tenant runs the mutation check; no factory code has one yet
   - id: P15
     practice: Untrusted context never drives privileged action; contain, do not detect
     area: GitHub Actions
@@ -174,7 +174,7 @@ practices:
     enforced_by: []
     files: [scripts/checks.ts]
     slots: [z4-build-provenance, z4-check-attestations, z4-receipt, z4-signer-isolation, z5-deploy-admission]
-    reason: The reference tenant's build attests the export app; the deploy that verifies the attestation first, and B10, wait for the tenant to deploy (backlog factory-mov)
+    reason: The tenant's build attests the app; its deploy, and B10, wait (factory-mov)
   - id: P21
     practice: "Provenance: commit, spec ID, agent, model version"
     area: GitHub Actions
@@ -276,7 +276,7 @@ practices:
     enforced_by: [check:signatures]
     files: [scripts/checks.ts]
     slots: [z7-drift-detection]
-    reason: "An unsigned spec change fails every later pipeline run, but a signed fix-forward does not lift the freeze: the signatures check reads all history, so only a history rewrite clears it"
+    reason: "An unsigned spec change fails every later run; only a history rewrite clears it"
   - id: P34
     practice: Break-glass is separate and alarmed; nothing redeploys over it
     area: AWS
