@@ -1,0 +1,48 @@
+# Owner request of 2026-12-20: factory-mov. The export app, already byte for byte in the reference tenant
+# PaulDuvall/factory-tenant-export at its pin, leaves the factory: src/, SPEC-014 and the export tests. pipeline.yml
+# keeps only its checks job until backlog factory-vrf. The owner's three answers: the floors and this repository's
+# manifest drop the mutation check, the manifest uses the test-titles adapter, and B10 and B14 wait for the tenant to
+# deploy. infra/sandbox/ stays until then. Needs land-delete's land.sh for the delete lines.
+# Notes: docs/notes/factory-mov.md.
+message: factory-mov: remove the export app; the pipeline keeps only its checks job (owner, 2026-12-20)
+spec: SPEC-001-R40
+spec: SPEC-001-R232
+spec: SPEC-001-R240
+spec: SPEC-001-R29
+spec: SPEC-001-R26
+spec: SPEC-001-R33
+spec: SPEC-001-R241
+requires: specs/SPEC-001-delivery-pipeline.md or deletes a path, where
+move: SPEC-001-delivery-pipeline.md specs/SPEC-001-delivery-pipeline.md
+move: tenant.json tenant.json
+move: floors.json floors.json
+move: github-workflows/pipeline.yml .github/workflows/pipeline.yml
+move: CLAUDE.proposed.md CLAUDE.md
+move: practices.yaml practices.yaml
+move: traceability.md traceability.md
+move: docs/practices.md docs/practices.md
+move: docs/progress.json docs/progress.json
+move: docs/progress.svg docs/progress.svg
+move: factory-video/claims.json factory-video/claims.json
+move: scenarios/scenarios.yaml scenarios/scenarios.yaml
+move: scenarios/B08a-cache-in-pipeline.patch scenarios/B08a-cache-in-pipeline.patch
+move: scenarios/B08b-action-pinned-by-tag.patch scenarios/B08b-action-pinned-by-tag.patch
+move: test/checks-before-main.test.ts test/checks-before-main.test.ts
+move: test/checks.test.ts test/checks.test.ts
+move: test/manifest.test.ts test/manifest.test.ts
+move: test/producer.test.ts test/producer.test.ts
+move: test/receipt.test.ts test/receipt.test.ts
+move: test/scenarios.test.ts test/scenarios.test.ts
+move: test/video.test.ts test/video.test.ts
+move: video/explanations.yaml video/explanations.yaml
+move: scenarios/fixtures/app/src/export.ts.txt scenarios/fixtures/app/src/export.ts.txt
+move: scenarios/fixtures/app/src/handler.ts.txt scenarios/fixtures/app/src/handler.ts.txt
+move: scenarios/fixtures/app/specs/SPEC-014-export-latency.md.txt scenarios/fixtures/app/specs/SPEC-014-export-latency.md.txt
+move: scenarios/fixtures/app/test/export.acceptance.test.ts.txt scenarios/fixtures/app/test/export.acceptance.test.ts.txt
+delete: src
+delete: specs/SPEC-014-export-latency.md
+delete: test/export.acceptance.test.ts
+delete: test/export.performance.test.ts
+delete: test/export.property.test.ts
+delete: scenarios/B10-unattested-artifact.patch
+delete: scenarios/B08a-cache-in-deploy-job.patch
