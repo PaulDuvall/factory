@@ -463,11 +463,18 @@ preflight() {
   # Each scenario patch the batch moves, or that touches a file the batch moves, must still apply (lesson L20). A patch
   # git cannot read is checked too, so it fails as a step, not as this script. run.ts checks each where the harness
   # applies it: a patch that a scenario with target: tenant names, in a clone of the reference tenant at its pin.
+  # run.ts holds that pin and scenarios.yaml each scenario's target, so a batch that moves either checks every patch.
+  every=0
+  n=0
+  while [ "$n" -lt "$move_count" ]; do
+    case "$(lowercase "${move_dests[$n]}")" in scenarios/run.ts|scenarios/scenarios.yaml) every=1 ;; esac
+    n=$((n + 1))
+  done
   for patch in "$work"/tree/scenarios/*.patch; do
     [ -f "$patch" ] || continue
     path="scenarios/${patch##*/}"
     touched="$(git -C "$work/tree" apply --numstat -- "$path" 2>/dev/null | cut -f3 || true)"
-    check=0
+    check="$every"
     [ -n "$touched" ] || check=1
     n=0
     while [ "$n" -lt "$move_count" ] && [ "$check" = 0 ]; do
