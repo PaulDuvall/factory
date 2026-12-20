@@ -17,19 +17,17 @@ Both files change together, in one approver-signed commit. A renewal re-runs eve
 |---|---|---|---|---|---|---|
 | GHSA-mrhx-c7xc-m3w5 | zod 3.25.76, `package-lock.json` | 8.2 | 4.6.6 only | `@anthropic-ai/sandbox-runtime` requires zod 3 | No: one repo-built input, 0 validation issues | 2027-01-13 |
 | GHSA-84m7-p3x7-pcfv | mcp 1.29.0, `scripts/ci/requirements.txt` | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-01-13 |
-| GHSA-g3hv-75wg-m249 | minimatch 10.2.6, `package-lock.json` | 6.9 | 11.0.1 only | Stryker requires 10.x; typescript-eslint did until 8.73.0 (2026-11-16) | No: every matcher at level 1 | 2027-01-13 |
 | GHSA-w4fh-qvv9-3v23 | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.8 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-01-13 |
 | GHSA-rwrf-2pqf-9j8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
 | GHSA-5h93-6whr-6q8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 5.9 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
 | GHSA-qx49-fqc8-xw99 | mcp 1.29.0, `scripts/ci/requirements.txt`, checked 2026-11-20 | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
-| GHSA-c859-jr93-m5j4 | minimatch 10.2.6, `package-lock.json`, checked 2026-12-13 | 5.4 | 11.0.8 | Stryker requires `~10.2.4` | No: `escape()` never runs | 2027-01-13 |
 | GHSA-53pm-wgxf-c6qf | wcmatch 8.5.2, `scripts/ci/requirements.txt`, checked 2026-12-13 | 5.9 | 11.2 | semgrep requires `~=8.3` | No: at most two `*` in one segment; slowest match 1.8 ms | 2027-01-13 |
 
 CVSS is the highest base score OSV-Scanner 2.7.0 reported for the advisory. None of these packages is in the Lambda artifact: on 2026-11-14 and again on 2026-12-13, the build job's steps, run locally, made a `function.zip` of three files, `export.js`, `handler.js` and `package.json`. Inference, not measured: the worst case if a "No" above is wrong is a CI or developer tool that hangs, sends a request, or reads a file on a runner, never the export service's customers. Each section's "If this is wrong" row is inference in the same way.
 
 The 60-day expiry is the owner's decision of 2026-11-14: no reason here depends on time, only on which releases exist. Nothing watches for a newly reachable fix between renewals; the renewal's registry check is the only one. Dependabot does not read this file, and its alerts are not that check: on 2026-11-14 GitHub reported 7 moderate Dependabot alerts on `main`, not compared with these eight, and backlog item `who-gets-the-keys-0v4` is open to explain the difference.
 
-Why not force the fixed versions: npm `overrides` or a uv override could install each fixed release anyway. That would run semgrep, ESLint, Stryker or `srt` on a dependency version its authors never tested, so a check could pass or fail for reasons of its own. For zod it would also hide the advisory without removing the flawed code, as its section shows. The owner chose renewal over forcing on 2026-11-14.
+Why not force the fixed versions: npm `overrides` or a uv override could install each fixed release anyway. That would run semgrep, ESLint, Stryker or `srt` on a dependency version its authors never tested, so a check could pass or fail for reasons of its own. For zod it would also hide the advisory without removing the flawed code, as its section shows. The owner chose renewal over forcing on 2026-11-14. For minimatch, the owner reversed that on 2026-12-20, as in the tenant on 2026-12-19, after Stryker gave the same mutation result on minimatch 11 as on 10.2.6 ("Changes on 2026-12-20").
 
 ## How each claim was checked, 2026-11-14
 
@@ -120,6 +118,23 @@ Environment: `main` at `d6a4b01`, OSV-Scanner 2.7.0, in a cloud session. Two exc
 
 The sections and summary rows of GHSA-xcq7-p3pf-p88h and GHSA-mf5v-w3w3-f6cg are removed; their history stays in `docs/notes/sca-mf5v.md` and `docs/notes/sca-renewal-2026-11-08.md`. The 2026-12-13 change above reported no unused ignore before `421f418` landed; the check does not surface OSV-Scanner's unused-ignore notice, so these two were not flagged.
 
+## Changes on 2026-12-20
+
+Environment: `main` at `2e9fe8c`, OSV-Scanner 2.7.0 (the pinned binary, its SHA-256 checked), Node.js 24.24.0 with npm 11.21.3, in a cloud session. The owner asked to fix the Dependabot alerts. Only the two minimatch advisories can be fixed today. An npm override puts Stryker on minimatch 11.0.19, as the tenant did on 2026-12-19 at `cf8ab05`.
+
+| Check | Result |
+|---|---|
+| OSV-Scanner over the five lockfiles with an empty `--config` | Nine advisories, each excepted here: zod GHSA-mrhx-c7xc-m3w5, five mcp, two minimatch and wcmatch GHSA-53pm-wgxf-c6qf. None other |
+| https://registry.npmjs.org and https://pypi.org, read 2026-12-20 | @stryker-mutator/core 10.2.0, of 2026-12-18, still requires minimatch `~10.2.4`. @anthropic-ai/sandbox-runtime 0.0.84 still requires zod `^3.25.0`, and no fixed zod 3.x exists. semgrep 1.190.0, of 2026-12-17, still requires `mcp==1.29.0` and `wcmatch~=8.3`. Those seven exceptions stay |
+| `npm install --save-exact eslint@10.17.0 typescript-eslint@8.76.0`, then the override `"@stryker-mutator/core": {"minimatch": "11.0.19"}` | `package-lock.json` holds one minimatch, 11.0.19. 15 packages change version: minimatch, eslint, eslint-scope, @eslint/config-array, typescript-eslint and its ten @typescript-eslint packages. @isaacs/nonrecursive-glob-match 1.1.9, a dependency of minimatch 11 by minimatch's author, is added. esrecurse and @types/esrecurse leave |
+| `npm audit` | Only zod, excepted here |
+| The allowlist, install, lint, typecheck, ratchet and trace checks | Pass |
+| The sca check, with `main`'s exceptions | Passes, and warns that GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 are unused |
+| vitest, on this change and on `main` | The same on both: 468 pass, and the same 12 fail, in the signature, land and two-roots tests. Those 12 fail the same way on `main` in a cloud session, and pass in CI |
+| Stryker, full runs on this change and on `main` | The same on both: 78 mutants, 77 killed, 1 survived, score 98.72 against a break threshold of 95 |
+
+Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and summary rows. Their history stays in this file at `2e9fe8c`, and in the tenant's at `8a28a6d`. The override can go once Stryker accepts minimatch 11.
+
 ## GHSA-mrhx-c7xc-m3w5: zod 3.25.76
 
 | | |
@@ -143,18 +158,6 @@ The sections and summary rows of GHSA-xcq7-p3pf-p88h and GHSA-mf5v-w3w3-f6cg are
 | If this is wrong | A runner's memory could grow until the checks job fails, which fails closed |
 | Ends when | A semgrep release allows mcp 1.30.0 or later |
 | Log | 2026-10-23: first listed, until 2026-11-22 (`8c31332`). 2026-11-02: reason reworded, "gate" to "check" (`0cd57a7`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
-
-## GHSA-g3hv-75wg-m249: minimatch 10.2.6
-
-| | |
-|---|---|
-| What | minimatch 10.2.6 in `package-lock.json`. "minimatch has potential denial of service via globparts amplification": with `optimizationLevel` 2 or more, `firstPhasePreProcess` lets a crafted pattern multiply its parts, which are then compared pairwise, using CPU and memory. Fixed only in 11.0.1 |
-| Needs | A caller that sets `optimizationLevel` to 2 or more, and a glob pattern an attacker chooses |
-| Why not fixed | Every 10.x is affected and 10.2.6 is the last. @stryker-mutator/core (`~10.2.4`) and @typescript-eslint/typescript-estree (`^10.2.2`) require 10.x in their latest releases. eslint 10.15.0 moved to 11 on 2026-11-13, but 10.2.6 stays in the lockfile while the other two need it. Corrected on 2026-12-13: typescript-estree has accepted 11 since 8.73.0, of 2026-11-16, so Stryker is the last blocker (section GHSA-c859-jr93-m5j4) |
-| Why not reached | minimatch runs `firstPhasePreProcess` only at level 2 or more (`dist/esm/index.js`, the `optimizationLevel >= 2` branch); the default is 1. No installed package sets the option. Every pattern is fixed text from ESLint's and Stryker's defaults or from `eslint.config.js` and `stryker.config.json`, protected files. In full lint and mutation runs, the minimatch probe found every matcher, in every process, at level 1, and 0 runs of `firstPhasePreProcess` |
-| If this is wrong | A lint or mutation run could slow down until its job times out. That fails closed |
-| Ends when | Stryker accepts minimatch 11. Then update eslint, Stryker and typescript-eslint together |
-| Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above, with the eslint 10.15.0 change noted; renewed to 2027-01-13 |
 
 ## GHSA-w4fh-qvv9-3v23: mcp 1.29.0
 
@@ -203,18 +206,6 @@ The sections and summary rows of GHSA-xcq7-p3pf-p88h and GHSA-mf5v-w3w3-f6cg are
 | If this is wrong | An OAuth credential could reach another authorization server. The checks job holds none to send: it has only `contents: read`, persists no Git credentials and references no secret (`.github/workflows/pipeline.yml`) |
 | Ends when | As GHSA-84m7-p3x7-pcfv |
 | Log | 2026-11-19: OSV published it at 22:45 UTC (https://api.osv.dev/v1/vulns/GHSA-qx49-fqc8-xw99). 2026-11-20: the candidate run 44804762012 of `b0fab2e`, a docs change, failed sca at 19:44 UTC. First listed, until 2027-01-13, with the others |
-
-## GHSA-c859-jr93-m5j4: minimatch 10.2.6
-
-| | |
-|---|---|
-| What | minimatch 10.2.6 in `package-lock.json`. "minimatch.escape() output matches more or less than the literal input" (OSV's summary): `escape()` leaves a leading `!` (negation) or `#` (comment) unescaped; brace expansion undoes an escaped backslash when the pattern also holds a `{...}` group, so an escaped `*` becomes a wildcard; and with `windowsPathsNoEscape` and `magicalBraces` it turns braces into a class that brace expansion breaks. Affects 7.4.0 up to 11.0.8. CVSS 5.4 |
-| Needs | A caller that builds a pattern with `minimatch.escape()` from text an attacker chooses, and matches with it |
-| Why not fixed | Every 10.x is affected, and 10.2.6 is the last. @stryker-mutator/core 10.1.1, its latest on npm (2026-10-23), requires `~10.2.4`. The other dependents' latest releases accept 11: eslint 10.17.0 and @eslint/config-array 0.23.7 require `^11.0.5`, and @typescript-eslint/typescript-estree 8.75.0, of 2026-12-07, `^11.0.1`. Installed: eslint 10.13.0, config-array 0.23.5, Stryker 10.0.0 and typescript-estree 8.72.0. Read from https://registry.npmjs.org on 2026-12-13 |
-| Why not reached | No repository code imports minimatch. In the installed eslint, @eslint/config-array, Stryker and typescript-estree, its only dependents, no file calls `escape` or imports it. ESLint's `spaced-comment` rule has an `escape()` of its own, unrelated. In a full lint run and a full mutation run, the extended minimatch probe logged 0 calls of `escape()`: 2 processes in the lint run, and 7 processes and their worker threads in the mutation run |
-| If this is wrong | A lint or mutation run could include or skip a file it should not. The patterns are fixed text in ESLint's and Stryker's defaults and in `eslint.config.js` and `stryker.config.json`, which are protected paths |
-| Ends when | Stryker accepts minimatch 11.0.8 or later. Then update eslint, Stryker and typescript-eslint together, which also retires GHSA-g3hv-75wg-m249 |
-| Log | 2026-12-01: OSV published it at 18:06 UTC (https://api.osv.dev/v1/vulns/GHSA-c859-jr93-m5j4). 2026-12-13: the sca check found it on `main` at `e0b5e6d`. First listed, until 2027-01-13, with the others |
 
 ## GHSA-53pm-wgxf-c6qf: wcmatch 8.5.2
 

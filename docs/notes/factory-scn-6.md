@@ -37,3 +37,15 @@ A subagent reviewed the diff against SPEC-001-R213 and R244, given the files and
 | A scenario whose `patch` lies outside `scenarios/*.patch`, or names a missing file, is never checked, even with the trigger | Not fixed: so before this batch. Every patch in `scenarios.yaml` today is a `scenarios/*.patch` file |
 | With the trigger, each tenant patch clones the tenant, so the preflight needs the network and takes longer | Accepted: 9 s for the 19 patches today |
 | The edit to SPEC-001-R213 needs an approver's signature | As intended: the owner signs the landing |
+
+## Landed
+
+The owner landed the batch on 2026-12-20 as `bc0b8ad`, signed by an approver key. Each moved file at `bc0b8ad` is the same blob as its staged copy at `1586e03`, and `land.sh` kept mode `100755`.
+
+| Run | Result |
+|---|---|
+| Candidate run 50637330052, `candidate/land-factory-scn-6` | success |
+| Main run 50637653236 | success; its checks job printed `check signatures passed`; deploy skipped |
+| Scenarios run 50637653216 | success |
+
+The landing ran the earlier `land.sh`, and moved neither trigger file, so its preflight checked no patch. The next landing, `sca-minimatch` as `6e46989`, moved `package.json` and `package-lock.json`, which the B6 and B13 tenant patches touch. Inferred from `land.sh`'s code, since its preflight output was not pasted: that preflight checked both patches in a clone of the tenant at its pin, the first landing to use the check of `docs/notes/factory-scn-5.md`, and both applied, as the landing went ahead.

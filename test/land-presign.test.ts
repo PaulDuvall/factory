@@ -213,6 +213,29 @@ describe("SPEC-001-R213 land.sh tests the moved tree before it asks to sign, and
     expectUnchanged(repo, head);
   });
 
+  // run.ts holds the tenant pin and scenarios.yaml each scenario's target, so moving either can break a patch it does
+  // not touch, such as S2. The match ignores letter case, as a Mac's file system does. Another file there is no trigger.
+  it.each([
+    ["scenarios/run.ts", ["S1", "S2"]],
+    ["scenarios/scenarios.yaml", ["S1", "S2"]],
+    ["Scenarios/Run.ts", ["S1", "S2"]],
+    ["scenarios/other.ts", ["S1"]],
+  ])("SPEC-001-R213 checks every scenario patch only when the batch moves run.ts or scenarios.yaml: %s", { timeout: TIMEOUT }, (dest, checked) => {
+    const name = dest.slice(dest.indexOf("/") + 1);
+    const repo = makeRepo({
+      ...BATCH, [`proposals/batch/${name}`]: "changed\n",
+      "proposals/batch/LAND.txt": `${BATCH["proposals/batch/LAND.txt"] ?? ""}move: ${name} ${dest}\n`,
+    });
+    const head = git(repo, "rev-parse", "HEAD");
+    const r = land(repo, ["proposals/batch"], "n\nn\n");
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("You chose not to sign.");
+    expect(r.calls.filter((c) => c.includes("--apply-check")).map((c) => c.split(" @ ")[0])).toEqual(
+      checked.map((s) => `node scenarios/run.ts --apply-check scenarios/${s}.patch`),
+    );
+    expectUnchanged(repo, head);
+  });
+
   // --to-main signs nothing: it checks the candidate run, moves main and watches main's run.
   function toMain(extra: NodeJS.ProcessEnv, jobs?: string, states: string[] = ["in_progress waiting", "in_progress in_progress"]): Result {
     const repo = makeRepo();
