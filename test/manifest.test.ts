@@ -45,9 +45,32 @@ const OTHER = {
   iac: [],
   deploy: "none",
 };
+// A tenant that sets every field: trailers and tags, all five tenant checks, a build and a deploy. It is this repository's
+// manifest before backlog factory-mov moved the export app to the reference tenant.
+const FULL = {
+  version: 1,
+  specs: { dir: "specs/", id: "SPEC-\\d{3}-R\\d+" },
+  trace: { adapter: "trailers-and-tags", trailer_paths: ["src/", "test/"], tagged_exports: ["src/"] },
+  edit_scope: ["src/", "test/", "docs/", "traceability.md"],
+  protected_paths: "specs/protected-paths.txt",
+  approvers: "approvers.txt",
+  allowlist: "allowed-deps.txt",
+  sca_exceptions: "specs/sca-exceptions.toml",
+  checks: {
+    install: { run: ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"] },
+    lint: { run: ["node_modules/.bin/eslint", ".", "--format", "json"], format: "eslint-json" },
+    typecheck: { run: ["node_modules/.bin/tsc", "--noEmit", "-p", "."], format: "tsc" },
+    test: { run: ["node_modules/.bin/vitest", "run", "--reporter=json", "--outputFile={report}"], format: "vitest-json" },
+    mutation: { run: ["node_modules/.bin/stryker", "run"], format: "stryker" },
+  },
+  thresholds: { mutation_break: 95 },
+  iac: ["infra/factory", "infra/sandbox", "infra/org"],
+  build: { artifact: "dist/function.zip" },
+  deploy: { terraform: "infra/sandbox", paths: ["src", "infra/sandbox", "tsconfig.json", "package.json", "package-lock.json"] },
+};
 type Json = Record<string, unknown>;
-// The repository's manifest with `change` applied: a value replaces the field at its dotted path, undefined removes it.
-function changed(change: Record<string, unknown>, base: Json = JSON.parse(TENANT_TEXT) as Json): Json {
+// FULL with `change` applied: a value replaces the field at its dotted path, undefined removes it.
+function changed(change: Record<string, unknown>, base: Json = structuredClone(FULL) as Json): Json {
   const copy = structuredClone(base);
   for (const [path, value] of Object.entries(change)) {
     const keys = path.split(".");
@@ -88,8 +111,11 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
       { dir: "specs/", id: "SPEC-\\d{3}-R\\d+" }, ["src/", "test/", "docs/", "traceability.md"], "specs/protected-paths.txt", "approvers.txt",
       "allowed-deps.txt", "specs/sca-exceptions.toml", ["infra/factory", "infra/sandbox", "infra/org"],
     ]);
-    expect(TENANT.trace).toEqual({ adapter: "trailers-and-tags", trailer_paths: ["src/", "test/"], tagged_exports: ["src/"] });
+    // Since backlog factory-mov: test titles only, no mutation check, and no build or deploy (SPEC-001-R40, R240).
+    const raw = JSON.parse(TENANT_TEXT) as Json;
+    expect([TENANT.trace, Object.keys(TENANT.checks), raw["build"], raw["deploy"]]).toEqual([{ adapter: "test-titles" }, ["install", "lint", "typecheck", "test"], undefined, "none"]);
     expect(TENANT.thresholds.mutation_break).toBe(JSON.parse(read("stryker.config.json")).thresholds.break);
+    expect(fieldsOf(FULL)).toBe("ok");
     const r = spawnSync(process.execPath, [CHECKS, "manifest"], { encoding: "utf8" });
     expect([r.status, r.stdout]).toEqual([0, ""]);
   });
@@ -248,9 +274,9 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
     expect(check({ ".github/x.yml": "x\n" })).toEqual([1, "CHECK signatures FAILED: unsigned change to .github/"]);
   }, SLOW);
 
-  it("SPEC-001-R240 holds this repository's manifest to the floors: five tenant checks, a mutation break of 95, three protected paths", () => {
+  it("SPEC-001-R240 holds this repository's manifest to the floors: four tenant checks, a mutation break of 95, three protected paths", () => {
     const floors = floorsFields(JSON.parse(read(FLOORS)));
-    expect(floors).toEqual({ tenant_checks: ["install", "lint", "typecheck", "test", "mutation"], mutation_break: 95, protected_paths: ["tenant.json", "tasks/", ".github/"] });
+    expect(floors).toEqual({ tenant_checks: ["install", "lint", "typecheck", "test"], mutation_break: 95, protected_paths: ["tenant.json", "tasks/", ".github/"] });
     if (typeof floors === "string") return;
     const list = protectedPaths(read("specs/protected-paths.txt"));
     expect(list).toEqual(expect.arrayContaining(["tenant.json", "floors.json", "tasks/", ".github/"]));
@@ -268,9 +294,10 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
     expect(floorFailure(without({ "thresholds.mutation_break": 90, "checks.test": undefined }), f, list)).toBe("floor tenant_checks test");
     expect(floorFailure(without({ "thresholds.mutation_break": 94 }), f, list)).toBe("floor thresholds.mutation_break 95");
     expect(floorFailure(without({ "thresholds.mutation_break": 100 }), f, list)).toBeUndefined();
-    expect(floorFailure(TENANT, f, ["tasks/", ".github/"])).toBe("floor protected_paths tenant.json");
-    expect(floorFailure(TENANT, f, ["tenant.json", "tasks/x.task.md", ".github/"])).toBe("floor protected_paths tasks/");
-    expect(floorFailure(TENANT, { ...f, protected_paths: [".github/workflows/"] }, [".github/"])).toBeUndefined();
+    const full = manifestFields(FULL) as Manifest;
+    expect(floorFailure(full, f, ["tasks/", ".github/"])).toBe("floor protected_paths tenant.json");
+    expect(floorFailure(full, f, ["tenant.json", "tasks/x.task.md", ".github/"])).toBe("floor protected_paths tasks/");
+    expect(floorFailure(full, { ...f, protected_paths: [".github/workflows/"] }, [".github/"])).toBeUndefined();
     expect(floorFailure(without({ "checks.mutation": undefined }), { ...f, tenant_checks: ["install"] }, list)).toBeUndefined();
   });
 
@@ -297,8 +324,8 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
     expect(run({ [MANIFEST]: TENANT_TEXT, [FLOORS]: JSON.stringify({ ...good, protected_paths: [] }) })).toEqual([1, "CHECK manifest FAILED: floor protected_paths tenant.json\n"]);
     expect(run({ "specs/protected-paths.txt": "tenant.json\ntasks/\n.github/\n" })).toEqual([0, ""]);
     expect(run({ [MANIFEST]: JSON.stringify(changed({ "thresholds.mutation_break": 90 })) })).toEqual([1, "CHECK manifest FAILED: floor thresholds.mutation_break 95\n"]);
-    expect(run({ [FLOORS]: JSON.stringify({ ...good, tenant_checks: ["install"] }), [MANIFEST]: JSON.stringify(changed({ "checks.mutation": undefined })) }))
-      .toEqual([1, "CHECK manifest FAILED: floor tenant_checks mutation\n"]);
+    expect(run({ [FLOORS]: JSON.stringify({ ...good, tenant_checks: ["install"] }), [MANIFEST]: JSON.stringify(changed({ "checks.typecheck": undefined, "checks.mutation": undefined })) }))
+      .toEqual([1, "CHECK manifest FAILED: floor tenant_checks typecheck\n"]);
     // A tenant check the manifest leaves out passes without running; the manifest check is what fails it while the floors require it.
     expect(run({}, "mutation")).toEqual([0, ""]);
     const factory = tempDir("manifest-factory-");
@@ -310,7 +337,7 @@ describe("SPEC-001 tenant manifest and floors (backlog factory-mfs)", () => {
     expect(withFloors(undefined)).toThrow(new CheckFailure("manifest", "floors.json unreadable"));
     expect(withFloors("[]")).toThrow(new CheckFailure("manifest", "floors.json unreadable"));
     expect(withFloors(JSON.stringify({ ...good, version: 2 }))).toThrow(new CheckFailure("manifest", "floors.json version"));
-    expect(withFloors(read(FLOORS))).toThrow(new CheckFailure("manifest", "floor tenant_checks mutation"));
+    expect(withFloors(read(FLOORS))).toThrow(new CheckFailure("manifest", "floor tenant_checks typecheck"));
     expect(withFloors(JSON.stringify({ ...good, tenant_checks: ["install"] }))).not.toThrow();
     expect(run({ [MANIFEST]: JSON.stringify(changed({ "specs.dir": "specs" })) }, "allowlist")).toEqual([1, "CHECK manifest FAILED: tenant.json specs.dir\n"]);
   }, SLOW);

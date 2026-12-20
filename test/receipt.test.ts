@@ -1,14 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parse } from "yaml";
 import { commitRecord } from "../scripts/receipt.ts";
-
-interface Step { uses?: string; run?: string; with?: Record<string, string> }
-const jobs = (parse(readFileSync(".github/workflows/pipeline.yml", "utf8")) as { jobs: Record<string, { steps?: Step[]; permissions?: unknown }> }).jobs;
-const steps = (job: string): string[] => (jobs[job]?.steps ?? []).map((s) => s.run ?? s.uses?.split("@")[0] ?? "");
 
 describe("SPEC-001 receipt, slice 1", () => {
   const dir = mkdtempSync(join(tmpdir(), "receipt-"));
@@ -30,19 +25,9 @@ describe("SPEC-001 receipt, slice 1", () => {
     expect([cli("predicate", "0".repeat(40)).status, cli().status]).toEqual([1, 1]);
   });
 
-  it("SPEC-001-R48 signs SLSA provenance and the provenance/v2 predicate over the zip with SHA-pinned actions, signing permissions only and no repository code, and SPEC-001-R50 the receipt job runs the check unmasked", () => {
-    const attest = jobs["attest"]?.steps ?? [];
-    expect([steps("attest"), steps("receipt")]).toEqual([["actions/download-artifact", "actions/attest-build-provenance", "actions/attest"],
-      ["actions/checkout", "actions/setup-node", "actions/download-artifact", "gh --version && node scripts/checks.ts receipt dist/function.zip"]]);
-    expect([attest.filter((s) => s.run !== undefined || !/@[0-9a-f]{40}$/.test(s.uses ?? "")), jobs["attest"]?.permissions]).toEqual([[], { "id-token": "write", attestations: "write" }]);
-    expect(attest.slice(1).map((s) => s.with)).toEqual([{ "subject-path": "dist/function.zip" },
-      { "subject-path": "dist/function.zip", "predicate-type": "https://github.com/PaulDuvall/who-gets-the-keys/provenance/v2", "predicate-path": "dist/receipt-predicate.json" }]);
-    expect(steps("build")).toContain('node scripts/receipt.ts predicate "$GITHUB_SHA" > dist/receipt-predicate.json');
-  });
-
-  it("SPEC-001-R56 runs the attestation check, then the receipt check pinned to main, before any AWS call in the deploy job", () => {
-    const order = ["actions/setup-node", "actions/download-artifact", "node scripts/checks.ts attestation dist/function.zip",
-      "node scripts/checks.ts receipt dist/function.zip deploy", "aws-actions/configure-aws-credentials"];
-    expect(steps("deploy").filter((s) => order.includes(s))).toEqual(order);
+  it("SPEC-001-R48 is on hold with the build and attest jobs until backlog factory-vrf: no workflow builds the artifact or signs an attestation", () => {
+    const workflows = ".github/workflows";
+    const texts = readdirSync(workflows).filter((f) => f.endsWith(".yml")).map((f) => [f, readFileSync(join(workflows, f), "utf8")] as const);
+    expect(texts.filter(([, text]) => /actions\/attest|function\.zip/.test(text)).map(([f]) => f)).toEqual([]);
   });
 });

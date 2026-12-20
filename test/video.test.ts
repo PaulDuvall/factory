@@ -270,7 +270,8 @@ describe("SPEC-002 walkthrough video", () => {
   it("SPEC-002-R16 keeps the kit outside the product", () => {
     for (const f of ["video/build.ts", "video/kit.ts", "video/record/record.cjs", "video/record/smoke.cjs"]) expect(importsAwsSdk(read(f))).toBe(false);
     expect(importsAwsSdk('import { S3 } from "@aws-sdk/client-s3";')).toBe(true);
-    expect(read(".github/workflows/pipeline.yml")).toContain("cp dist/src/*.js dist/function/");
+    // Since backlog factory-mov the factory builds no Lambda artifact; the reference tenant builds the export app.
+    expect(read(".github/workflows/pipeline.yml")).not.toContain("function.zip");
   });
 
   it("SPEC-002-R10 reads a 16-bit mono WAV's length and lead-in silence", () => {

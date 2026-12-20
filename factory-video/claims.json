@@ -13,7 +13,8 @@
       "claim": "A customer states intent; an engineer captures it as a spec and signs it with a security key and a touch",
       "labels": ["Customer intent", "Engineer signs the spec"],
       "narration": [1],
-      "built": ["SPEC-001-R12", { "file": "specs/SPEC-014-export-latency.md", "contains": "Customer intent:" }]
+      "note": "The customer's spec, SPEC-014 with its Customer intent line, is in the reference tenant since backlog factory-mov",
+      "built": ["SPEC-001-R12"]
     },
     {
       "id": "C02",
@@ -102,15 +103,19 @@
     {
       "id": "C14",
       "claim": "Only the pipeline signs the evidence and holds the deploy key",
+      "note": "The build, attest and receipt jobs that sign the evidence, and the deploy job, are on hold since backlog factory-mov, until factory-vrf",
       "labels": ["pipeline signs the evidence, holds the key", "signed by"],
-      "built": ["SPEC-001-R48", "SPEC-001-R28", "SPEC-001-R50", "SPEC-001-R56"]
+      "built": ["SPEC-001-R48", "SPEC-001-R28", "SPEC-001-R50", "SPEC-001-R56"],
+      "open": ["factory-vrf"]
     },
     {
       "id": "C15",
       "claim": "A change that deletes stored data deploys only with an engineer's signed commit, which the deploy job checks before the apply",
+      "note": "The deploy job is on hold since backlog factory-mov, until factory-vrf",
       "labels": ["signs irreversible changes"],
       "narration": [4],
-      "built": ["SPEC-001-R18", "SPEC-001-R33"]
+      "built": ["SPEC-001-R18", "SPEC-001-R33"],
+      "open": ["factory-vrf"]
     },
     {
       "id": "C16",
@@ -144,11 +149,12 @@
     {
       "id": "C20",
       "claim": "The receipt records where a change began and traces it from intent to deploy",
-      "note": "Built as SPEC-001-R55's seven lines (COMMIT, FILES, AGENT, MODEL, SPEC, SIGNED, VERIFIED), with MODEL always 'not recorded'. INTENT, TASK and AUTHOR are planned for Tracer 2 slice T3; FACTORY, the checks, DEPLOY, ORIGIN and TRIGGER come later",
+      "note": "Built as SPEC-001-R55's seven lines (COMMIT, FILES, AGENT, MODEL, SPEC, SIGNED, VERIFIED), with MODEL always 'not recorded'. INTENT, TASK and AUTHOR are planned for Tracer 2 slice T3; FACTORY, the checks, DEPLOY, ORIGIN and TRIGGER come later. The receipt job is on hold since backlog factory-mov, until factory-vrf",
       "labels": ["RECEIPT", "factory", "intent", "task", "author", "checks", "deploy"],
       "narration": [10],
       "built": ["SPEC-001-R55", "SPEC-001-R45"],
-      "planned": ["SPEC-001-R46", "SPEC-001-R63", "SPEC-001-R69", "SPEC-001-R70", "SPEC-001-R71", "SPEC-001-R79", "SPEC-001-R98", "SPEC-001-R118", "SPEC-001-R119", "SPEC-001-R161"]
+      "planned": ["SPEC-001-R46", "SPEC-001-R63", "SPEC-001-R69", "SPEC-001-R70", "SPEC-001-R71", "SPEC-001-R79", "SPEC-001-R98", "SPEC-001-R118", "SPEC-001-R119", "SPEC-001-R161"],
+      "open": ["factory-vrf"]
     },
     {
       "id": "C21",
@@ -173,9 +179,11 @@
     {
       "id": "C24",
       "claim": "Production opens only for a change whose evidence is complete",
+      "note": "The deploy job is on hold since backlog factory-mov, until factory-vrf",
       "labels": ["locked", "Only the pipeline deploys here.", "Every deploy needs evidence."],
       "narration": [16],
-      "built": ["SPEC-001-R17", "SPEC-001-R56", "SPEC-001-R190", "SPEC-001-R40"]
+      "built": ["SPEC-001-R17", "SPEC-001-R56", "SPEC-001-R190", "SPEC-001-R40"],
+      "open": ["factory-vrf"]
     },
     {
       "id": "C25",

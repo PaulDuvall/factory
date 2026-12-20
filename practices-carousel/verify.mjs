@@ -262,9 +262,22 @@ function receiptCheck() {
   const pool = quoted.join('\n');
   if (!pool.includes(r.stub.line)) bad.push("no stub quote holds the stub's whole line");
   for (const n of `${r.stub.text} ${r.stub.result}`.match(/\d+(?:[.:-]\d+)*/g) ?? []) if (!hasNumber(pool, n)) bad.push(`the stub's "${n}" is in none of its quotes`);
-  const scenarios = YAML.parse(fs.readFileSync(path.join(ROOT, 'scenarios/scenarios.yaml'), 'utf8'));
-  const sc = list(scenarios?.scenarios ?? scenarios).find((x) => x?.id === r.stub.scenario);
-  if (!sc) bad.push(`scenario ${r.stub.scenario} is not in scenarios/scenarios.yaml`);
+  // The stub is a dated record. A scenario held since, as B10 is from backlog factory-mov until the reference tenant
+  // deploys, is read from scenarios.yaml at the commit the stub's first quote pins.
+  const findScenario = (text) => {
+    const scenarios = YAML.parse(text);
+    return list(scenarios?.scenarios ?? scenarios).find((x) => x?.id === r.stub.scenario);
+  };
+  const pin = String(list(r.stub.quotes)[0]?.git ?? '').split(':')[0];
+  let sc = findScenario(fs.readFileSync(path.join(ROOT, 'scenarios/scenarios.yaml'), 'utf8'));
+  if (!sc && /^[0-9a-f]{40}$/.test(pin)) {
+    try {
+      sc = findScenario(execFileSync('git', ['-C', ROOT, 'show', `${pin}:scenarios/scenarios.yaml`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    } catch {
+      sc = undefined;
+    }
+  }
+  if (!sc) bad.push(`scenario ${r.stub.scenario} is not in scenarios/scenarios.yaml, now or at ${pin.slice(0, 7) || 'the stub quote\'s commit'}`);
   else if (!String(r.stub.line).startsWith(sc.expect)) bad.push(`the stub's line does not start with ${r.stub.scenario}'s expected "${sc.expect}"`);
   const t = receiptTally(printed.lines);
   record('Receipt', !bad.length, bad.length ? `${bad.length} problem(s): ${bad.slice(0, 4).join('; ')}` : `${printed.lines.length} lines printed from verified evidence: the approver's SSH signature on ${RECEIPT.specCommit.slice(0, 7)}; two DSSE signatures, their Fulcio chains to the pinned root and the pinned identity; two Rekor entries' timestamps, inclusion proofs, UUIDs and checkpoints; the diff and deploy hashes recomputed. Evidence for ${t.shown} rows in full and ${t.partly} in part; ${printed.gaps.length} gaps`);

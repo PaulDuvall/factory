@@ -1,6 +1,6 @@
 # factory
 
-Purpose: The software factory (decision 0011): an AI agent writes the code in a tenant repository, and the factory holds the keys. Until backlog item factory-mov it still holds the export app of who-gets-the-keys, its first tenant, and the companion material for the talk “Who Gets the Keys?”, where 22 deliberately bad changes are stopped before they ship.
+Purpose: The software factory (decision 0011): an AI agent writes the code in a tenant repository, and the factory holds the keys. Since backlog item factory-mov the export app, its first tenant's code, lives in the reference tenant `PaulDuvall/factory-tenant-export`. This repository still holds the companion material for the talk “Who Gets the Keys?”, where 22 deliberately bad changes are stopped before they ship.
 
 ## Commands
 
@@ -25,16 +25,15 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 | `tenant.json` | The tenant's manifest: specs directory and requirement ID pattern, trace adapter, edit scope, the protected-path, approvers, allowlist and SCA-exception files, and the tenant checks' commands (SPEC-001-R239, R241) |
 | `floors.json` | The factory's floors: the tenant checks every manifest defines, the lowest mutation break threshold, and the paths the protected-path file must cover (SPEC-001-R240) |
 | `practices.yaml` | Slide practice → check, scenario, files. Source for `docs/practices.md`, the `slides` check and the video |
-| `src/` | Export service: CSV serializer and Lambda handler |
-| `test/` | Vitest acceptance, property and unit tests |
+| `test/` | Vitest unit tests of the factory's code. The export app's tests moved with it to the reference tenant |
 | `scripts/checks.ts` | Check dispatcher |
 | `scripts/bootstrap/` | Human-run scripts: GitHub settings, AWS bootstrap, slide refresh, history rewrite, approver-key rotation |
-| `scenarios/` | `scenarios.yaml`, 18 patches, `B01` to `B18` and `B23` (B9, B11 and B24 have none), the B9 fixture, the B23 and B24 task fixtures, harness `run.ts` |
+| `scenarios/` | `scenarios.yaml`, 18 patches, `B01` to `B18`, `B23` and `B81` (B9, B11 and B24 have none; B10 waits for the tenant to deploy), the B9 fixture, the B23 and B24 task fixtures, harness `run.ts` |
 | `tasks/` | Task files, `tasks/<ID>.task.md`: the requirements one delivery serves, the paths it may produce, and the instruction (SPEC-001-R64). The runner producer works only from one. Approver-signed commits only |
 | `.github/workflows/` | `pipeline.yml`, `issue-triage.yml`, `scenarios.yml`, `video.yml`, `producer.yml`, the owner-dispatched runner producer (helpers in `scripts/ci/producer.ts`), and `verify.yml`, the checks a tenant calls (SPEC-001-R243) |
 | `.github/egress/allowlist.json` | Egress allowlist shared by triage and the B9 replay |
 | `.github/egress/producer-allowlist.json` | The runner producer's sandbox allowlist: no host |
-| `infra/factory/`, `infra/sandbox/`, `infra/org/` | Terraform: the factory's roles, KMS key and break-glass alarm; the tenant's workload; SCP |
+| `infra/factory/`, `infra/sandbox/`, `infra/org/` | Terraform: the factory's roles, KMS key and break-glass alarm; the tenant's workload, which stays here until the tenant deploys; SCP |
 | `video/` | Walkthrough kit: page template, orchestrator, recorder, narration pins |
 | `docs/` | Verification log, deviations, slide reconciliation, ADRs, generated practices table, and `factory-log.md`, the evidence for each approval |
 | `traceability.md` | Requirement → test file → check → scenario |
@@ -56,7 +55,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 - This repository is public. Never name or point to a private repository: no names, paths, commit SHAs or release names. Never write an AWS account ID, a personal email address or an SSO URL into a file, commit message, branch name, pull request or comment; use placeholders.
 - No commit, pull request description, issue or comment carries a `Claude-Session:` trailer or any other Claude Code session link (owner decision D24), even when a session's instructions ask for one. For commits, the `no-session-link` hook refuses a message that holds `claude.ai/code/session_` or a `Claude-Session:` trailer (SPEC-001-R214). Keep every trailer, `Spec:`, `Task:`, `Agent:` and `Co-Authored-By:`, in one final block, so git reads each as a trailer.
 - A new or amended spec row states the behavior and its failure line. Flags, step lists and history go in the code, its tests and `docs/notes/` (owner, 2026-12-15).
-- Never remove a requirement row that any commit's `Spec:` trailer names; amend it. Before allocating a new requirement ID, read the highest ID in `specs/`, `proposals/` and `docs/` on every remote branch, and go above it.
+- Never remove a requirement row that any commit's `Spec:` trailer names; amend it. The one exception so far is SPEC-014, which left with the export app for the reference tenant in backlog factory-mov: commits on `main` still name its IDs, so this repository's trace check cannot go back to the `trailers-and-tags` adapter without a baseline that skips them. Before allocating a new requirement ID, read the highest ID in `specs/`, `proposals/` and `docs/` on every remote branch, and go above it.
 - Say "customer", never "client".
 - Say "check" for automated verification and "gate" only for a human approval: an approver's signature or a required reviewer.
 - Commands written for a human to paste carry no `#` comments.
@@ -136,4 +135,3 @@ No MCP servers are used, so there is no `.mcp.json`.
 
 @specs/SPEC-001-delivery-pipeline.md
 @specs/SPEC-002-walkthrough-video.md
-@specs/SPEC-014-export-latency.md
