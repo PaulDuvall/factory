@@ -42,6 +42,8 @@ A preflight that checks a tenant patch clones the public tenant over HTTPS, from
 
 A batch that moves `scenarios/run.ts`, the pin, or `scenarios/scenarios.yaml` checks no patch it neither moves nor touches. A new pin that a tenant patch no longer fits therefore lands, and the scenarios run on `main` fails after it. That was true before this batch, for every scenario, and it does not loosen anything this batch changes.
 
+Closed on 2026-12-20: batch `factory-scn-6`, landed as `bc0b8ad`, checks every scenario patch when a batch moves either file (`docs/notes/factory-scn-6.md`).
+
 ## Review
 
 A subagent reviewed the diff against SPEC-001-R213, R244 and R37, given the files and the spec rows. It found no defect.
