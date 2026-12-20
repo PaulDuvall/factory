@@ -22,7 +22,7 @@ Requirement IDs refer to `specs/`. SPEC-014, the export app's spec, moved with t
 | SPEC-001-R12 | `test/checks.test.ts`, `test/signatures.test.ts` | signatures | — |
 | SPEC-001-R13 | `test/checks.test.ts`, `test/two-roots.test.ts` | slides | — |
 | SPEC-001-R14 | `test/checks.test.ts` | ratchet | — |
-| SPEC-001-R15 | `test/checks.test.ts`, `test/test-check.test.ts` | test | — |
+| SPEC-001-R15 | `test/checks.test.ts`, `test/test-check.test.ts`, `test/practices-carousel.test.ts` | test | — |
 | SPEC-001-R16 | `test/checks.test.ts` | mutation | — |
 | SPEC-001-R17 | `test/checks.test.ts` | attestation | — |
 | SPEC-001-R18 | `test/checks.test.ts` | irreversible | — |
