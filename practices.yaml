@@ -267,7 +267,7 @@ practices:
     enforced_by: [check:workflows]
     files: [.github/workflows/pipeline.yml]
     slots: [z7-drift-detection]
-    reason: Bad workflow changes fail the pipeline that carries them; nothing freezes later deploys
+    reason: A bad workflow change fails its own run; nothing freezes later deploys
   - id: P33
     practice: "Spec drift: acceptance criteria changed outside the approved path freeze deploys"
     area: Claude Code
@@ -276,7 +276,7 @@ practices:
     enforced_by: [check:signatures]
     files: [scripts/checks.ts]
     slots: [z7-drift-detection]
-    reason: "An unsigned spec change fails every later run; only a history rewrite clears it"
+    reason: "Every later run fails until a history rewrite removes the unsigned change"
   - id: P34
     practice: Break-glass is separate and alarmed; nothing redeploys over it
     area: AWS

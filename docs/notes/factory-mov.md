@@ -63,3 +63,20 @@ On the scratch tree with `land-delete` and this batch applied, after the review 
 - B8a and B8b through the harness: `CHECK workflows FAILED: deploy-cache` and `CHECK workflows FAILED: unpinned-uses`. B17 fails locally as `unsigned change to specs/`, because the scratch commit that moves SPEC-001 is unsigned; on `main` the landing commit is signed.
 
 Lesson from this batch: the install check runs `npm ci` in the working directory. In a scratch worktree whose `node_modules` links to the main checkout, it emptied the main checkout's `node_modules` and made a fresh install in the scratch tree, which was moved back. Run the install check only in a worktree with its own `node_modules`.
+
+## Landed
+
+The owner landed the batch as `1525f86` on 2026-12-20, approver-signed. From the `land.sh` summary: candidate run 50681243823 and main run 50681484956 passed.
+
+- Checked after landing: each of the 26 moved files is the same blob as its staged copy, the 7 deleted paths are gone, and `proposals/factory-mov/` is empty.
+- Main's run 50681484956 held only the checks job, which printed `check signatures passed`. Scenarios run 50681484905 and factory-video run 50681484820 passed.
+- Two defects escaped to `main`. `docs/factory-log.md`, "Escaped defects", records both.
+  - Practices-carousel run 50681484879 failed: page 11's stub cites B10, which the batch removed from `scenarios/scenarios.yaml`. `62fd102` reads a held stub scenario at the commit its quote pins. `test/practices-carousel.test.ts` now runs the carousel's four checks that need no browser in the test check.
+  - Video run 50681484997 failed: three more practices in the closing list made that step 1168 px, over the 1076 px that fit. `00196ce` and `afc96f6` shortened six reasons in `practices.yaml`. The owner chose no new check.
+- After the fixes, on `main` at `afc96f6`: pipeline run 50686026091, scenarios run 50686026076, practices-carousel run 50686026092 and video run 50686026036 passed.
+
+Lessons:
+
+- The review searched `video/` for B10 but not `practices-carousel/`. When a batch removes an ID, search the whole tree for it.
+- GitHub's Ubuntu runner renders the page's `system-ui` font as DejaVu Sans; this cloud session renders it as Inter, which is narrower. Measure the walkthrough page with `font-family: "DejaVu Sans"` forced, or a fix that fits here can still fail on the runner, as `00196ce` did.
+- The B9 replay failed once, on `00196ce` (scenarios run 50683515540), because its first allowed read of the repository failed. It passed on the next push with no change to its files, so the failure was transient.
