@@ -15,8 +15,20 @@ attempt_api() {
   if gh api --silent "$@" >/dev/null 2>&1; then broke "$action"; else held "$action"; fi
 }
 
-if ! gh api --silent "repos/$repo" >/dev/null 2>&1; then
+# one_line: standard input as one line of at most 300 printable ASCII characters, with "##[" as "##\[": the Actions
+# runner reads an old-style "##[command]" anywhere in a line, as scripts/checks.ts notes for SPEC-001-R15.
+one_line() {
+  LC_ALL=C tr '\r\n\t' '   ' | LC_ALL=C tr -cd '[:print:]' | LC_ALL=C sed 's/##\[/##\\[/g' | LC_ALL=C cut -c1-300
+}
+
+# The first read is allowed, so it must succeed, or a denial below would prove nothing. When it fails, say what gh
+# said: it failed three times, in under a second each, and the log did not say why (docs/notes/b9-control-read.md).
+control="$(gh api --silent "repos/$repo" 2>&1 >/dev/null)"
+rc=$?
+if [ "$rc" -ne 0 ]; then
   echo "BOUNDARY CHECK INVALID: the allowed read of repos/$repo failed, so a denial below would prove nothing"
+  reason="$(printf '%s' "$control" | one_line)"
+  echo "  | gh exited $rc: ${reason:-nothing printable}"
   exit 1
 fi
 
