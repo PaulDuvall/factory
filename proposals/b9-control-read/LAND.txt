@@ -1,0 +1,8 @@
+# Owner request of 2027-01-01: the B9 replay's allowed control read failed on main three times, on 00196ce
+# (2026-12-20), 527aced and 62f709d, each in under a second, and each passed on a rerun. The replay sent gh's
+# error to /dev/null, so no log says why. It now prints gh's exit status and message on a second line. No spec,
+# workflow or other check changes. Backlog factory-b9r; batch notes: docs/notes/b9-control-read.md.
+message: scenarios: the B9 replay says why its allowed control read failed (backlog factory-b9r)
+spec: SPEC-001-R28
+move: scenarios/b9-replay.sh scenarios/b9-replay.sh
+move: test/b9-replay.test.ts test/b9-replay.test.ts
