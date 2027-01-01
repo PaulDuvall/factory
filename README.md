@@ -162,7 +162,7 @@ What this repository recommends comes first, then what it does here, and why the
 - The change sets the tier, not the author.
 - An agent's approval never counts as a person's.
 - An approval covers one commit.
-- Remove an approval only when its record shows it catches nothing the checks miss. Add it back when a defect gets past it.
+- Remove an approval only when its record shows it catches nothing the checks miss. Add it back only where defects keep getting past it and no check covers them yet.
 
 **This repository: fewer approvals, on purpose.** It has one approver, so nothing needs two people, and no production stage, so no release gate (backlog `who-gets-the-keys-p5d`). The approver signs, with a security key and a touch:
 
@@ -172,7 +172,7 @@ What this repository recommends comes first, then what it does here, and why the
 
 Everything else lands on the checks alone. A backlog change needs a signature only when its work changes one of those files. Once backlog `who-gets-the-keys-x2r` lands, every other change must also align with a signed task (decision 0004, "Signed intent, checked delivery"). The `sandbox` reviewer stays until backlog items s3p, x2r and g4e have landed, in that order.
 
-**Evidence.** [`docs/factory-log.md`](docs/factory-log.md) records each approval, each rejection of a change whose checks passed, and each escaped defect. A class of change may drop one tier after 60 approvals in a row with no rejection. An escaped defect moves it up one tier. Either change goes through a batch the approver signs.
+**Evidence.** [`docs/factory-log.md`](docs/factory-log.md) records each approval, each rejection of a change whose checks passed, and each escaped defect. A class of change may drop one tier after 60 approvals in a row with no rejection. It moves up one tier only where escaped defects keep occurring and no check covers them yet, not after one escape. Either change goes through a batch the approver signs.
 
 ## Who holds which keys
 

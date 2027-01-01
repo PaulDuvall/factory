@@ -1,0 +1,38 @@
+# post-alignment: follow the updated posts
+
+Owner request of 2027-01-01: bring this repository in line with the owner's post `https://www.paulmduvall.com/the-7-stages-of-securing-the-agentic-software-factory/`, read on 2027-01-01. The reference architecture, `PaulDuvall/agentic-factory-reference-architecture` at commit `a0afd3b`, lists the changes in `notes/handoff.md` rows H10, H11 and H12. Its `OPEN-QUESTIONS.md` rows C8 and C9 record the owner's answers of 2027-01-01.
+
+The post's zone 6 now reads: "Every failure first gets a new check or a tighter spec. Add a human reviewer only where failures keep occurring and the automated checks do not cover them yet." Zones 2, 3, 5 and 7 are now named Authoring, Verification, Release and Security.
+
+## What changes
+
+| Item | File | Before | After |
+|---|---|---|---|
+| H11 | `docs/decisions/0004-factory-model.md`, target state | "Every failure is fixed with a new check or a tighter spec, never another reviewer" | Every failure first gets a new check or a tighter spec. A human reviewer is added only where failures keep occurring and the checks do not cover them yet |
+| H11 | `docs/decisions/0004-factory-model.md`, principle "Fix the factory, not the change" | "It never adds a reviewer" | The same rule as the target state |
+| H12 | `docs/decisions/0010-approval-policy.md`, section 4, Tighten | An escaped defect moves its class up one tier | A class moves up one tier only where escaped defects keep occurring and no check covers them yet, not after one escape |
+| H12 | `docs/decisions/0010-approval-policy.md`, Context | Add an approval back "when a defect gets through" | Only where defects keep getting through and no check covers them yet. The owner chose to reword it too, on 2027-01-01 |
+| H12 | `README.md`, Approvals | "An escaped defect moves it up one tier" and "Add it back when a defect gets past it" | The trend rule, in both places |
+| H12 | `docs/factory-log.md`, Tighten | An escaped defect moves its class up one tier | The trend rule |
+| H12 | `CLAUDE.md`, "Questions and approvals" | "moves up one tier after an escaped defect" | The trend rule. Protected, so it lands with this batch, signed |
+| H10 | `docs/factory-map.md`, `.html`, `.png` | Families Stations and Plant security; a box Head of the line | Verification, Security and Authoring. The owner chose "Rename to the post" on 2027-01-01 |
+
+No sentence names a number of escapes. C9 says no source states how many escapes make a trend.
+
+## What does not change
+
+- The dated table of the owner's 2026-11-16 decisions in 0010, which records what was decided then.
+- 0004's decision 16, which logs each failure with the check or spec change that answers it. The new rule keeps that first step.
+- The rows already in `docs/factory-log.md`.
+- Slot IDs such as `z3-dependency-stockroom`, identifiers such as `checkStations` in `factory-video/`, and `specs/source-of-record/`.
+- The check tiles keep "Station 1" to "Station 8": the post calls each check a station.
+
+## The map
+
+The PNG was rendered at 1920 by 1080, device scale 2, in Playwright's Chromium, after Barlow, Barlow Condensed and IBM Plex Mono had loaded. The same method, run on main's unchanged HTML, reproduced the committed PNG except for its footer. The committed PNG still said `github.com/PaulDuvall/who-gets-the-keys`: `1f833bc` changed the footer in the HTML to `github.com/PaulDuvall/factory` without a rebuild. This rebuild carries that change too.
+
+`docs/factory-map-prompt.md` records the owner's 2027-01-01 instruction and adds rule 11, so a later rebuild keeps the post's names.
+
+## Preflight and review
+
+The `CLAUDE.md` batch moves one Markdown file, so it needs no agent preflight or review (CLAUDE.md, "Batches"). No test or script reads the text of any file this change touches. The map had the independent review that step 6 of `docs/factory-map-prompt.md` asks for; its findings are below.

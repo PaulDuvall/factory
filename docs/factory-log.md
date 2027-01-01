@@ -5,7 +5,7 @@ The evidence for loosening or tightening an approval (decision 0010, section 4).
 The agent keeps it by hand, from the `land.sh` summaries the owner pastes. It does so until decision 0004's rejection job writes the rows itself.
 
 - **Loosen:** a class of change drops one tier after 60 approvals in a row with no rejection.
-- **Tighten:** an escaped defect moves its class up one tier. The agent stages that change under `proposals/`, and the owner signs it. Where the class already needs this repository's top tier, one signature, a new check answers the escape instead.
+- **Tighten:** a class of change moves up one tier only where escaped defects keep occurring and no check covers them yet, not after one escape. The agent stages that change under `proposals/`, and the owner signs it. Where the class already needs this repository's top tier, one signature, a new check answers each escape instead.
 
 The count starts on 2026-11-16, the day decision 0010 started this log. Rows dated earlier are summaries from the specs, the backlog and git history, and do not count toward the 60.
 
