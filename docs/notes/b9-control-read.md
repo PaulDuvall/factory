@@ -88,3 +88,9 @@ scripts/bootstrap/land.sh proposals/b9-control-read
 ```
 
 Success: the summary's result line says `landed <sha> on main`. Paste the summary block, the lines between `--- land.sh summary` and `---`.
+
+## Landed
+
+The owner landed the batch with `land.sh` on 2027-01-01 as `b84c5db`. Candidate run 53199416900 and main run 53199695848 passed, and main's checks job printed `check signatures passed`. Main's scenarios run 53199695766 ran the new replay, whose control read succeeded, and passed. Backlog `factory-b9r` is closed.
+
+The next time the control read fails on `main`, the line under `BOUNDARY CHECK INVALID` names gh's exit status and message. Decide then whether the cause needs a retry, a change to the sandbox, or nothing.
