@@ -1,7 +1,0 @@
-# Owner answer of 2027-01-01 (reference architecture OPEN-QUESTIONS.md C9): a class of change moves up one tier
-# only where escaped defects keep occurring and no check covers them yet, not after one escape. Decision 0010
-# section 4, README.md and docs/factory-log.md already say so on main. CLAUDE.md is protected, so it lands here.
-# No spec, check or workflow changes. Batch notes: docs/notes/post-alignment.md.
-message: docs: tighten a class only where escaped defects keep occurring and no check covers them (owner, 2027-01-01)
-spec: SPEC-001-R12
-move: CLAUDE.proposed.md CLAUDE.md
