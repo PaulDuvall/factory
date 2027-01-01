@@ -15,13 +15,14 @@ Both files change together, in one approver-signed commit. A renewal re-runs eve
 
 | Advisory | Package, lockfile | CVSS | Fixed in | Blocked by | Reached by our use? | Expires |
 |---|---|---|---|---|---|---|
-| GHSA-mrhx-c7xc-m3w5 | zod 3.25.76, `package-lock.json` | 8.2 | 4.6.6 only | `@anthropic-ai/sandbox-runtime` requires zod 3 | No: one repo-built input, 0 validation issues | 2027-01-13 |
-| GHSA-84m7-p3x7-pcfv | mcp 1.29.0, `scripts/ci/requirements.txt` | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-01-13 |
-| GHSA-w4fh-qvv9-3v23 | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.8 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-01-13 |
-| GHSA-rwrf-2pqf-9j8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
-| GHSA-5h93-6whr-6q8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 5.9 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
-| GHSA-qx49-fqc8-xw99 | mcp 1.29.0, `scripts/ci/requirements.txt`, checked 2026-11-20 | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-01-13 |
-| GHSA-53pm-wgxf-c6qf | wcmatch 8.5.2, `scripts/ci/requirements.txt`, checked 2026-12-13 | 5.9 | 11.2 | semgrep requires `~=8.3` | No: at most two `*` in one segment; slowest match 1.8 ms | 2027-01-13 |
+| GHSA-mrhx-c7xc-m3w5 | zod 3.25.76, `package-lock.json` | 8.2 | 4.6.6 only | `@anthropic-ai/sandbox-runtime` requires zod 3 | No: one repo-built input, 0 validation issues | 2027-03-02 |
+| GHSA-84m7-p3x7-pcfv | mcp 1.29.0, `scripts/ci/requirements.txt` | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-03-02 |
+| GHSA-w4fh-qvv9-3v23 | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.8 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP server runs | 2027-03-02 |
+| GHSA-rwrf-2pqf-9j8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 6.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-03-02 |
+| GHSA-5h93-6whr-6q8j | mcp 1.29.0, `scripts/ci/requirements.txt` | 5.9 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-03-02 |
+| GHSA-qx49-fqc8-xw99 | mcp 1.29.0, `scripts/ci/requirements.txt`, checked 2026-11-20 | 7.5 | 1.30.0 | semgrep requires `mcp==1.29.0` | No: no MCP client runs | 2027-03-02 |
+| GHSA-53pm-wgxf-c6qf | wcmatch 8.5.2, `scripts/ci/requirements.txt`, checked 2026-12-13 | 5.9 | 11.2 | semgrep requires `~=8.3` | No: at most two `*` in one segment; slowest match 1.8 ms | 2027-03-02 |
+| GHSA-5fhc-4v76-7q52 | wcmatch 8.5.2, `scripts/ci/requirements.txt`, checked 2027-01-01 | 5.9 | 13.0.0 | semgrep requires `~=8.3` | No: at most two `**` in one pattern; slowest crafted path 1.61 ms | 2027-03-02 |
 
 CVSS is the highest base score OSV-Scanner 2.7.0 reported for the advisory. None of these packages is in the Lambda artifact: on 2026-11-14 and again on 2026-12-13, the build job's steps, run locally, made a `function.zip` of three files, `export.js`, `handler.js` and `package.json`. Inference, not measured: the worst case if a "No" above is wrong is a CI or developer tool that hangs, sends a request, or reads a file on a runner, never the export service's customers. Each section's "If this is wrong" row is inference in the same way.
 
@@ -135,17 +136,35 @@ Environment: `main` at `2e9fe8c`, OSV-Scanner 2.7.0 (the pinned binary, its SHA-
 
 Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and summary rows. Their history stays in this file at `2e9fe8c`, and in the tenant's at `8a28a6d`. The override can go once Stryker accepts minimatch 11.
 
+## Changes on 2027-01-01
+
+Environment: `main` at `d14493f`, OSV-Scanner 2.7.0, semgrep 1.189.0 with mcp 1.29.0 and wcmatch 8.5.2 installed from `scripts/ci/requirements.txt` with hashes, on Python 3.13, Node.js 24.22.2 with npm 11.19.1, in a cloud session. The sca check failed on every push from 2026-12-30: new advisories hit four npm packages, fixed by a lockfile update, and wcmatch, excepted below. The owner chose on 2027-01-01 to renew the other seven in the same commit.
+
+| Check | Result |
+|---|---|
+| The candidate run 53172122121 of a docs change | `CHECK sca FAILED: GHSA-6jp5-wpxx-g65c`, node-forge, published 2026-12-30 |
+| OSV-Scanner over the check's five lockfiles with `main`'s exceptions | node-forge 1.4.4: 29 advisories. minimatch 11.0.19: GHSA-69rp-mmxg-f33g and GHSA-p9q2-3w37-w9wr. @isaacs/nonrecursive-glob-match 1.1.9: GHSA-69rp-mmxg-f33g. wcmatch 8.5.2: GHSA-5fhc-4v76-7q52 |
+| In `package.json`, the Stryker override moved from minimatch 11.0.19 to 11.0.33; then `npm update @isaacs/nonrecursive-glob-match brace-expansion minimatch node-forge --package-lock-only --ignore-scripts` | `package.json`: that one line. `package-lock.json`: only @isaacs/nonrecursive-glob-match 1.1.15, brace-expansion 5.1.6, minimatch 11.0.33 with its two dependency ranges, and node-forge 1.7.0, each integrity equal to the npm registry's. Each is inside its dependents' ranges: sandbox-runtime's `^1.4.0`, minimatch's `^5.1.6` and `^1.1.15`, and eslint's, @eslint/config-array's and typescript-estree's `^11`. Stryker 10.3.0, of 2026-12-27, the latest, still requires `~10.2.4`, so the override stays. The factory's manifest has not run the mutation check since backlog `factory-mov` |
+| OSV-Scanner on that lockfile with an empty `--config` | Nine advisories, and no other: the seven renewed here and the two wcmatch ones |
+| https://pypi.org/pypi/semgrep/json and `.../semgrep/<version>/json`, read 2027-01-01 | Latest 1.190.0, uploaded 2026-12-17. 1.189.0, our pin, and 1.190.0 each require `mcp==1.29.0` and `wcmatch~=8.3`. mcp's latest is 2.4.1, and wcmatch's 13.0.2 |
+| https://registry.npmjs.org, read 2027-01-01 | @anthropic-ai/sandbox-runtime 0.0.84, of 2026-12-18, the latest, requires zod `^3.25.0`. zod's latest is 4.6.7, and the last 3.x is 3.25.76 |
+| https://api.osv.dev/v1/vulns/<ID>, read 2027-01-01, for the eight advisories excepted here | None withdrawn. Fixed versions as in the summary |
+| The Python probe, extended to count `**` segments, with the sast command | 2 processes. One mcp function ran, during import: `mcp/server/fastmcp/utilities/logging.py:get_logger`. No mcp function ran after import, and no function under `mcp/client/` ran at all. 108 distinct patterns and 21,226 calls, 0.22 s in all; the slowest call took 0.48 ms. No pattern held more than two `*` in one segment or more than two `**` |
+| The zod settings probe | 3 array elements in all, valid, 0 issues. `srt` still runs only in the B9 replay job of `.github/workflows/scenarios.yml` |
+
+The sections below record each renewal in their logs. The Lambda artifact the earlier records name no longer exists: since backlog `factory-mov`, the factory builds none.
+
 ## GHSA-mrhx-c7xc-m3w5: zod 3.25.76
 
 | | |
 |---|---|
 | What | zod 3.25.76 in `package-lock.json`. "Zod can exhaust memory while validating oversized constrained collections": validating an array keeps one issue object for every failing element, with no cap, so a large hostile input can run the process out of memory. OSV marks every release before 4.6.6 |
 | Needs | An attacker who can make the program validate a large array they choose |
-| Why not fixed | Only `@anthropic-ai/sandbox-runtime` requires zod 3, and every release through 0.0.83 requires `^3.25.0` and imports `zod/v3`. 4.6.6 fixed only zod 4's own API: the independent review of 2026-11-08 diffed both tarballs and found zod 4.6.7 still ships the flawed `zod/v3` `ZodArray`. So forcing zod 4 under sandbox-runtime would hide the advisory without removing the code |
+| Why not fixed | Only `@anthropic-ai/sandbox-runtime` requires zod 3, and every release through 0.0.84, the latest on 2027-01-01, requires `^3.25.0` and imports `zod/v3`. 4.6.6 fixed only zod 4's own API: the independent review of 2026-11-08 diffed both tarballs and found zod 4.6.7 still ships the flawed `zod/v3` `ZodArray`. So forcing zod 4 under sandbox-runtime would hide the advisory without removing the code |
 | Why not reached | sandbox-runtime runs only as `srt`, in the B9 replay job of `.github/workflows/scenarios.yml` (`npx --no-install srt --settings "$RUNNER_TEMP/srt.json"`), and no other file in the repository starts it. It validates one input: the settings that job builds with `jq` from `.github/egress/allowlist.json`, a protected path that changes only in an approver-signed commit. The zod settings probe found 3 array elements and 0 issues, so the issue collection the flaw needs never grows |
 | If this is wrong | An oversized allowlist could exhaust the B9 replay runner's memory. The replay fails closed |
 | Ends when | sandbox-runtime moves to zod 4's own API, or zod publishes a fixed 3.x |
-| Log | 2026-10-23: first listed, until 2026-11-22 (`8c31332`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
+| Log | 2026-10-23: first listed, until 2026-11-22 (`8c31332`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13. 2027-01-01: re-checked ("Changes on 2027-01-01"); renewed to 2027-03-02 |
 
 ## GHSA-84m7-p3x7-pcfv: mcp 1.29.0
 
@@ -153,11 +172,11 @@ Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and su
 |---|---|
 | What | mcp 1.29.0 in `scripts/ci/requirements.txt`, the hash-pinned Python tools of the checks. "Unbounded Session Accumulation in StreamableHTTP Transport": a Streamable HTTP MCP server in stateful mode never reclaims sessions, so a client can grow its memory without bound. Affects 1.8.0 through 1.29.1 |
 | Needs | A running MCP server, over Streamable HTTP, that untrusted clients can reach |
-| Why not fixed | semgrep, from 1.181.0 through 1.185.0, requires exactly `mcp==1.29.0`. semgrep's command line imports mcp at startup, to offer its `semgrep mcp` command, so mcp cannot be left out |
+| Why not fixed | semgrep, from 1.181.0 through 1.190.0, the latest on 2027-01-01, requires exactly `mcp==1.29.0`. semgrep's command line imports mcp at startup, to offer its `semgrep mcp` command, so mcp cannot be left out |
 | Why not reached | The sast check runs `semgrep scan`, which starts no MCP server. The Python probe found no mcp function run after import |
 | If this is wrong | A runner's memory could grow until the checks job fails, which fails closed |
 | Ends when | A semgrep release allows mcp 1.30.0 or later |
-| Log | 2026-10-23: first listed, until 2026-11-22 (`8c31332`). 2026-11-02: reason reworded, "gate" to "check" (`0cd57a7`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
+| Log | 2026-10-23: first listed, until 2026-11-22 (`8c31332`). 2026-11-02: reason reworded, "gate" to "check" (`0cd57a7`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13. 2027-01-01: re-checked ("Changes on 2027-01-01"); renewed to 2027-03-02 |
 
 ## GHSA-w4fh-qvv9-3v23: mcp 1.29.0
 
@@ -169,7 +188,7 @@ Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and su
 | Why not reached | `semgrep scan` starts no MCP server. The Python probe found no mcp server or auth function run after import |
 | If this is wrong | An MCP server semgrep started could accept a token meant for another service. The sast check gives semgrep no authorization server or token |
 | Ends when | As GHSA-84m7-p3x7-pcfv |
-| Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-02: reason reworded, "gate" to "check" (`0cd57a7`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
+| Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-02: reason reworded, "gate" to "check" (`0cd57a7`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13. 2027-01-01: re-checked ("Changes on 2027-01-01"); renewed to 2027-03-02 |
 
 ## GHSA-rwrf-2pqf-9j8j: mcp 1.29.0
 
@@ -181,7 +200,7 @@ Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and su
 | Why not reached | `semgrep scan` opens no MCP session. The Python probe found no mcp client function run after import |
 | If this is wrong | A runner could fetch a URL, or read a file the checks job can already read. That job holds only `contents: read`, persists no Git credentials and references no secret (`.github/workflows/pipeline.yml`) |
 | Ends when | As GHSA-84m7-p3x7-pcfv |
-| Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
+| Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13. 2027-01-01: re-checked ("Changes on 2027-01-01"); renewed to 2027-03-02 |
 
 ## GHSA-5h93-6whr-6q8j: mcp 1.29.0
 
@@ -193,7 +212,7 @@ Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and su
 | Why not reached | `semgrep scan` opens no MCP connection. The Python probe found no mcp client or transport function run after import |
 | If this is wrong | Headers of an MCP request could reach another host. The sast check configures no MCP endpoint, header or credential |
 | Ends when | As GHSA-84m7-p3x7-pcfv |
-| Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13 |
+| Log | 2026-10-31: first listed, until 2026-11-30 (`d6f9b92`). 2026-11-08: re-checked and renewed to 2026-12-08 (`46e94ac`). 2026-11-14: re-checked as above; renewed to 2027-01-13. 2027-01-01: re-checked ("Changes on 2027-01-01"); renewed to 2027-03-02 |
 
 ## GHSA-qx49-fqc8-xw99: mcp 1.29.0
 
@@ -201,11 +220,11 @@ Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and su
 |---|---|
 | What | mcp 1.29.0 in `scripts/ci/requirements.txt`. "OAuth client could send credentials to an authorization server chosen by the MCP server" (OSV's summary). Affects 1.9.1 up to 1.30.0, and 2.0.0a1 up to 2.2.0. CVSS 7.5, confidentiality only |
 | Needs | An MCP client that uses the SDK's OAuth support, `mcp/client/auth`, to connect to a server it does not control |
-| Why not fixed | As GHSA-84m7-p3x7-pcfv. On 2026-11-20, semgrep 1.186.0, uploaded 2026-11-18 and the latest on PyPI, still requires exactly `mcp==1.29.0`, as 1.184.0 and 1.185.0 do |
+| Why not fixed | As GHSA-84m7-p3x7-pcfv. On 2026-11-20, semgrep 1.186.0, uploaded 2026-11-18 and the latest on PyPI, still requires exactly `mcp==1.29.0`, as 1.184.0 and 1.185.0 do. On 2027-01-01, 1.190.0, the latest, still does |
 | Why not reached | `semgrep scan` opens no MCP session and runs no OAuth flow. The Python probe, re-run on 2026-11-20, found no mcp client function run, during import or after it |
 | If this is wrong | An OAuth credential could reach another authorization server. The checks job holds none to send: it has only `contents: read`, persists no Git credentials and references no secret (`.github/workflows/pipeline.yml`) |
 | Ends when | As GHSA-84m7-p3x7-pcfv |
-| Log | 2026-11-19: OSV published it at 22:45 UTC (https://api.osv.dev/v1/vulns/GHSA-qx49-fqc8-xw99). 2026-11-20: the candidate run 44804762012 of `b0fab2e`, a docs change, failed sca at 19:44 UTC. First listed, until 2027-01-13, with the others |
+| Log | 2026-11-19: OSV published it at 22:45 UTC (https://api.osv.dev/v1/vulns/GHSA-qx49-fqc8-xw99). 2026-11-20: the candidate run 44804762012 of `b0fab2e`, a docs change, failed sca at 19:44 UTC. First listed, until 2027-01-13, with the others. 2027-01-01: re-checked ("Changes on 2027-01-01"); renewed to 2027-03-02 |
 
 ## GHSA-53pm-wgxf-c6qf: wcmatch 8.5.2
 
@@ -213,11 +232,23 @@ Removed: GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, with their sections and su
 |---|---|
 | What | wcmatch 8.5.2 in `scripts/ci/requirements.txt`. "Polynomial-time ReDoS when matching untrusted names against multi-star patterns (default flags)" (OSV's summary): each `*` becomes a lazy `.*?`, so a pattern with k stars in one path segment takes O(n^k) time to reject a crafted name of length n. Affects every release before 11.2. CVSS 5.9 |
 | Needs | A pattern with several `*` in one path segment, and a long name an attacker chooses |
-| Why not fixed | semgrep, from 1.181.0, our pin, through 1.189.0, the latest on PyPI (2026-12-09), requires `wcmatch~=8.3`, below 9. wcmatch's latest is 13.0. Read from https://pypi.org/pypi/semgrep/json and `.../semgrep/<version>/json` on 2026-12-13 |
+| Why not fixed | semgrep, from 1.181.0 through 1.190.0, the latest on PyPI on 2027-01-01, requires `wcmatch~=8.3`, below 9. wcmatch's latest is 13.0.2. Read from https://pypi.org/pypi/semgrep/json and `.../semgrep/<version>/json` on 2026-12-13 |
 | Why not reached | semgrep 1.181.0 imports wcmatch only in `semgrep/target_manager.py`, and calls only `glob.globmatch`, with `GLOBSTAR` and `DOTGLOB`, from `TargetManager._globmatch`. It matches the `paths` include and exclude patterns of p/default rules against the checkout's file paths. In a full sast run, the extended Python probe logged 108 distinct patterns and 18,028 calls, 0.19 s in all; the slowest call took 1.8 ms. No pattern held more than two `*` in one segment; 8 held two, such as `**/*npmrc*`. No pattern held a `**` between two other segments either, a case the probe's star count leaves out. Against those 8, crafted 255-byte names and one 4,095-byte path of 16 such segments each took at most 0.6 ms. For scale, on the same machine, a 255-byte name took 55 ms against a three-star segment and 3.0 s against the advisory's four-star one |
 | If this is wrong | semgrep fetches p/default at each run, so a rule could add a pattern with more stars. A commit could then add a crafted file name and slow the sast check until its job times out. That fails closed |
 | Ends when | A semgrep release allows wcmatch 11.2 or later |
-| Log | 2026-11-20: OSV published it at 23:49 UTC (https://api.osv.dev/v1/vulns/GHSA-53pm-wgxf-c6qf). 2026-12-13: the sca check found it on `main` at `e0b5e6d`. First listed, until 2027-01-13, with the others |
+| Log | 2026-11-20: OSV published it at 23:49 UTC (https://api.osv.dev/v1/vulns/GHSA-53pm-wgxf-c6qf). 2026-12-13: the sca check found it on `main` at `e0b5e6d`. First listed, until 2027-01-13, with the others. 2027-01-01: re-checked ("Changes on 2027-01-01"); renewed to 2027-03-02 |
+
+## GHSA-5fhc-4v76-7q52: wcmatch 8.5.2
+
+| | |
+|---|---|
+| What | wcmatch 8.5.2 in `scripts/ci/requirements.txt`. With the `GLOBSTAR` flag, "matching a long path against a pattern that has three or more `**` separated by other text, such as `**/src/**/test/**/*.py`, takes time that grows as a high power of the path length" (OSV's text): each `**` becomes a lazy repetition, so a path that does not match is tried in about n^k ways for k of them. The remaining case of GHSA-53pm-wgxf-c6qf. Affects every release before 13.0.0. CVSS 5.9, availability only |
+| Needs | A pattern with three or more `**` separated by other text, `GLOBSTAR` on, and a long path an attacker chooses |
+| Why not fixed | As GHSA-53pm-wgxf-c6qf: semgrep, from 1.181.0 through 1.190.0, the latest on PyPI on 2027-01-01, requires `wcmatch~=8.3`, below 9 |
+| Why not reached | semgrep calls `glob.globmatch` with `GLOBSTAR` and `DOTGLOB` only to match the `paths` include and exclude patterns of p/default rules against the checkout's file paths. In a full sast run on 2027-01-01, the extended Python probe logged 108 distinct patterns: 54 held one `**` and 54 held two, such as `**/*.conf/**`, and none held three. Against each of the 54 with two, paths of 255 to 4,095 bytes built to nearly match took at most 1.61 ms. For scale, on the same machine, the advisory's three-`**` pattern took 0.21 s on a 1,005-byte path and 6.0 s on a 3,005-byte one |
+| If this is wrong | semgrep fetches p/default at each run, so a rule could add a pattern with three `**`. A commit could then add a crafted path and slow the sast check until its job times out. That fails closed |
+| Ends when | A semgrep release allows wcmatch 13.0.0 or later |
+| Log | 2026-12-22: OSV published it at 18:42 UTC (https://api.osv.dev/v1/vulns/GHSA-5fhc-4v76-7q52). 2027-01-01: found with the npm advisories above. First listed, until 2027-03-02, with the others |
 
 ## Probe code
 
@@ -259,8 +290,8 @@ if _log:
     _mon.register_callback(_tool, _mon.events.PY_START, _start)
     _mon.set_events(_tool, _mon.events.PY_START)
     # GHSA-53pm-wgxf-c6qf: wraps wcmatch.glob.globmatch, which semgrep calls through its module attribute, and logs at
-    # exit each distinct pattern with its calls, the most `*` in one path segment other than a `**` segment, the
-    # longest path it was matched against, and its total and slowest time in seconds.
+    # exit each distinct pattern with its calls, the most `*` in one path segment other than a `**` segment, its count
+    # of `**` segments (GHSA-5fhc-4v76-7q52), the longest path it was matched against, and its total and slowest time.
     try:
         import atexit, time
         from wcmatch import glob as _wg
@@ -285,7 +316,8 @@ if _log:
         def _dump():
             for p, (n, total, slowest, longest) in sorted(_stats.items()):
                 stars = max((seg.count("*") for seg in p.split("/") if seg != "**"), default=0)
-                _w(f"GLOBMATCH stars={stars} calls={n} total={total:.4f} slowest={slowest:.6f} longest={longest} pattern={p!r}")
+                globstars = p.split("/").count("**")
+                _w(f"GLOBMATCH stars={stars} globstars={globstars} calls={n} total={total:.4f} slowest={slowest:.6f} longest={longest} pattern={p!r}")
         atexit.register(_dump)
 ```
 
@@ -383,14 +415,14 @@ jq '{network: {allowedDomains: .allowedDomains, deniedDomains: []},
 node "$PROBES/zod-probe.mjs" "$PROBES/srt.json"
 ```
 
-What each log should show: no line with ` CALL mcp/` and none with `from_header` or `TraceContextTextMapPropagator` in `sast.log`, and no `GLOBMATCH` line with more than `stars=2`; and no `FIRSTPHASE`, no `ESCAPE` and no `level=` other than `level=default(1)` in `lint.log` and `mutation.log`. An empty result proves nothing on its own: `sast.log` must hold `GLOBMATCH` lines, which the Python probe writes only when semgrep exits normally, and each log must hold a `START` line for every process the check runs:
+What each log should show: no line with ` CALL mcp/` and none with `from_header` or `TraceContextTextMapPropagator` in `sast.log`, and no `GLOBMATCH` line with more than `stars=2` or `globstars=2`; and no `FIRSTPHASE`, no `ESCAPE` and no `level=` other than `level=default(1)` in `lint.log` and `mutation.log`. An empty result proves nothing on its own: `sast.log` must hold `GLOBMATCH` lines, which the Python probe writes only when semgrep exits normally, and each log must hold a `START` line for every process the check runs:
 
 ```bash
 grep -cE ' CALL mcp/|from_header|TraceContextTextMapPropagator' "$PROBES/sast.log"
 ```
 
 ```bash
-grep -oE 'GLOBMATCH stars=[0-9]+' "$PROBES/sast.log" | sort | uniq -c
+grep -oE 'GLOBMATCH stars=[0-9]+ globstars=[0-9]+' "$PROBES/sast.log" | sort | uniq -c
 ```
 
 ```bash

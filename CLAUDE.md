@@ -99,7 +99,7 @@ Purpose: The software factory (decision 0011): an AI agent writes the code in a 
 - This repository asks for an approver signature only on `specs/`, `approvers.txt`, the paths in `specs/protected-paths.txt` and irreversible changes (SPEC-001-R12, R18). A backlog change needs one only when its work changes one of those files. Everything else lands on the checks, and, once backlog `who-gets-the-keys-x2r` lands, must align with a signed task unless it touches only `docs/`, `proposals/` and `.tasks/`. The `sandbox` reviewer stays until backlog items s3p, x2r and g4e have landed, in that order.
 - Wherever the repository describes approvals, give the recommendation first, then what this repository does.
 - Add a row to `docs/factory-log.md` for each approval, each rejection of a change whose checks passed, and each escaped defect, from the `land.sh` summary the owner pastes.
-- A class of change may drop one tier after 60 approvals in a row with no rejection, and moves up one tier after an escaped defect. Stage either change as a batch for the owner to sign. Where a defect escapes a class that already needs a signature, add a check instead.
+- A class of change may drop one tier after 60 approvals in a row with no rejection, and moves up one tier only where escaped defects keep occurring and no check covers them yet, not after one escape. Stage either change as a batch for the owner to sign. Where a defect escapes a class that already needs a signature, add a check instead.
 
 ## Unattended runs
 

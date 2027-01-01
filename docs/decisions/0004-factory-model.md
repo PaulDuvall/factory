@@ -17,7 +17,7 @@ The owner wants fewer human touchpoints. The model is one bounded agent run per 
 
 Target state under decisions 0002 to 0004 (owner-approved, 2026-11-05):
 
-> The agent writes the code; the pipeline holds the keys. People make their judgments once, upstream. They sign the specs that state intent, and they approve the factory: the pipeline, checks, policy and agent inputs. Where policy says so, they also approve production or irreversible deploys. The agent works in an isolated cloud session with no keys and no authority, so it cannot change specs, the factory or what reaches `main`. Checks it cannot touch test each change against the signed spec. A signed receipt records intent, inputs, results and the artifact, and that receipt, not a reviewer, decides what ships. Untrusted text never starts work. Every failure is fixed with a new check or a tighter spec, never another reviewer.
+> The agent writes the code; the pipeline holds the keys. People make their judgments once, upstream. They sign the specs that state intent, and they approve the factory: the pipeline, checks, policy and agent inputs. Where policy says so, they also approve production or irreversible deploys. The agent works in an isolated cloud session with no keys and no authority, so it cannot change specs, the factory or what reaches `main`. Checks it cannot touch test each change against the signed spec. A signed receipt records intent, inputs, results and the artifact, and that receipt, not a reviewer, decides what ships. Untrusted text never starts work. Every failure first gets a new check or a tighter spec. A human reviewer is added only where failures keep occurring and the automated checks do not cover them yet.
 
 That paragraph is the target state, not today. The Plan says which phase makes each sentence true. Until Phase B a cloud session can still push to `main`. Some of a session's GitHub requests go out with the owner's credentials (Claude Code, Cloud environments, "GitHub proxy"). Phase D adds a headless producer on a GitHub-hosted runner. It holds model access only, through an invoke-only role, and returns only a patch. One factory change needs no signature: a proven tightening, which can only make checks stricter (decision 14).
 
@@ -76,7 +76,7 @@ Until s3p lands, every check above runs from the commit it judges (decision 5), 
 | Bounded, recorded inputs | Each run starts from `main` at one commit, with fixed flags | R64, R68, R88, R90; the TASK line (R70) |
 | Evidence decides | Checks of record run without the agent. A signer the agent cannot reach signs the receipt. The receipt decides promotion and deploy | check job (R91); R109; 0002 Phase 3; R74; R77; R99 |
 | Trusted signals start runs, untrusted text never does | Issues, comments, docs and URLs become work only through an approver-signed spec change | R83, R84, R92, R93 |
-| Fix the factory, not the change | A rejected run or an escaped defect adds a check or tightens a spec. It never adds a reviewer | Decision 16 |
+| Fix the factory, not the change | A rejected run or an escaped defect first adds a check or tightens a spec. A human reviewer is added only where failures keep occurring and the automated checks do not cover them yet | Decision 16 |
 
 ### Cloud sessions as the producer (owner decision, 2026-11-05: cloud sessions now, runner later)
 

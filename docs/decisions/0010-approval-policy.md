@@ -11,7 +11,7 @@
 
 The owner holds one view of human approval and runs a narrower version of it here.
 
-The view: start with human approvals across the factory and the pipeline. Remove each one when the evidence shows it catches nothing the checks miss, and add it back when a defect gets through.
+The view: start with human approvals across the factory and the pipeline. Remove each one when the evidence shows it catches nothing the checks miss, and add it back only where defects keep getting through and no check covers them yet.
 
 This repository: the owner keeps the approvals "less than I would recommend on a 'real' repo" (owner, 2026-11-16). They cover what impacts the specs, and irreversible changes. A backlog change that changes no spec needs no separate approval.
 
@@ -83,7 +83,7 @@ Each approval should earn its place, here and under section 1. The evidence goes
 
 **Loosen:** a class of change may drop one tier after 60 approvals in a row with no rejection. As with tightening, the agent stages the change under `proposals/`, and the owner signs it. This is arithmetic, not a measurement. With 0 rejections in n, the 95% upper bound on the rate at which the approval catches something is about 3/n, so 60 supports a rate under 5%.
 
-**Tighten:** an escaped defect moves its class up one tier until a new check or spec row covers it, as a station stops the line. When the log records an escape, the agent stages the tier change as a batch under `proposals/`, and the owner signs it. No circuit breaker in the pipeline does it. The Claude Code post names an automatic breaker as its own missing piece: "We don't yet have circuit breakers that tighten approval when those numbers move; engineers here want them before more code moves to zero-human merges."
+**Tighten:** a class of change moves up one tier only where escaped defects keep occurring and no check covers them yet, not after one escape. It stays there until a new check or spec row covers them. When the log shows such a trend, the agent stages the tier change as a batch under `proposals/`, and the owner signs it. No circuit breaker in the pipeline does it. The Claude Code post names an automatic breaker as its own missing piece: "We don't yet have circuit breakers that tighten approval when those numbers move; engineers here want them before more code moves to zero-human merges."
 
 Either change edits the tier map, so it needs the tier map's own approval. Where a class already sits at this repository's top tier, one signature, the escape is answered by a new check alone.
 
