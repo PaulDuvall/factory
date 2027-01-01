@@ -2,7 +2,7 @@
 
 One picture for the talk. The pipeline is an assembly line inside a factory. Each control is drawn as the factory part an audience already knows.
 
-![The pipeline drawn as an assembly line through a factory: engineering upstream, eight stations on the line, traceability and release downstream, plant security around it](factory-map.png)
+![The pipeline drawn as an assembly line through a factory: engineering upstream, eight stations on the line, traceability and release downstream, security around it](factory-map.png)
 
 ## How to read it
 
@@ -15,9 +15,9 @@ One picture for the talk. The pipeline is an assembly line inside a factory. Eac
 | Color | Family | Meaning |
 |---|---|---|
 | Slate | Engineering | Approved intent |
-| Orange | Stations | Automated checks |
+| Orange | Verification | Automated checks |
 | Green | Traceability | Proof of the build |
-| Yellow | Plant security | The walls: what the agent cannot reach |
+| Yellow | Security | The walls: what the agent cannot reach |
 | Blue | Sign-off | A person signs: a gate |
 | Dashed | Audit | Advisory, not a gate |
 

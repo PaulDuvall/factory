@@ -97,6 +97,19 @@ Produced: `3ed9ff5`, "the factory map names each scenario, drops its tile tags, 
 
 Produced: `7bef665`, "the factory map's SAST tile inspects a part, not a drawing".
 
+### 2027-01-01
+
+> Zones 2, 3, 5 and 7 are now named Authoring, Verification, Release and Security.
+
+> 3. The factory map (H10). docs/factory-map.md names two color families Stations and Plant security.
+>    docs/factory-map.html also labels Head of the line. Before touching the map, ask me one question:
+>    rename these to the post's names, or keep them as factory analogs with the post's names beside them.
+>    Rebuild the PNG under the rules in docs/factory-map-prompt.md.
+
+Asked with AskUserQuestion, the owner chose "Rename to the post". The post is `https://www.paulmduvall.com/the-7-stages-of-securing-the-agentic-software-factory/`, as it read on 2027-01-01.
+
+Produced: the legend's Stations and Plant security became Verification and Security, the three Plant security tiles became Security, and the Head of the line box became Authoring. The check tiles keep their station numbers.
+
 ## Rules the instructions set
 
 | # | Rule | From |
@@ -111,6 +124,7 @@ Produced: `7bef665`, "the factory map's SAST tile inspects a part, not a drawing
 | 8 | A drawing is one small spec per change, signed just before that part is built and amended as customer feedback comes in. Never the whole product up front | 21:40 |
 | 9 | Name each ID where it appears, as in "B5, a hard-coded secret", and link `scenarios/scenarios.yaml` once at the top | 22:37 |
 | 10 | One metaphor throughout. Every tile is a factory object: an inspection checks a part, not a drawing | 2026-11-16 |
+| 11 | A family or box that stands for one of the post's zones takes that zone's name: Engineering, Authoring, Verification, Traceability, Release or Security. Sign-off and Audit are not zones and keep their names. A check tile keeps its station number, as the post calls each check a station | 2027-01-01 |
 
 CLAUDE.md's words apply too: "check" means automated verification and "gate" means only a human approval, and the people the product serves are customers.
 

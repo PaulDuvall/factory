@@ -36,3 +36,17 @@ The PNG was rendered at 1920 by 1080, device scale 2, in Playwright's Chromium, 
 ## Preflight and review
 
 The `CLAUDE.md` batch moves one Markdown file, so it needs no agent preflight or review (CLAUDE.md, "Batches"). No test or script reads the text of any file this change touches. The map had the independent review that step 6 of `docs/factory-map-prompt.md` asks for; its findings are below.
+
+### Review findings, not fixed
+
+A subagent reviewed the rebuilt PNG, `docs/factory-map.md` and the rules table, as step 6 of `docs/factory-map-prompt.md` asks. It found nothing wrong with the three renamed labels. Nothing below is fixed: the owner's request of 2027-01-01 leaves alone anything that H10, H11 and H12 do not name.
+
+| Finding | Why it stays |
+|---|---|
+| The legend and the colour table have no entry for the Authoring box or the Release box | The legend had no entry for Head of the line either. H10 renames labels; it adds no legend entry |
+| The three dashed zone outlines have no names, and the orange one also holds Hooks and Agent | Older than this change. H10 does not name them |
+| `factory-map.md` says a change travels "to shipping and the release dock", and Shipping is not one of the post's zones | Prose, not a family or a box. H10 does not name it |
+| The signatures, receipt, attestation and irreversible checks print failure lines but have no station number | Older than this change |
+| The map is older than backlog `factory-mov`. The Provenance, Attestation, Receipt, Release dock and Irreversible rows describe jobs and deploys that `pipeline.yml` no longer runs (SPEC-001's "Checks before `main`" puts them on hold). B10 is not in `scenarios/scenarios.yaml`. `test/export.property.test.ts` and SPEC-014 moved to the reference tenant. The Spec drawing says R7, while the kanban card, build record and receipt say R1 | A map update for factory-mov, with the owner's choice of tiles to drop or mark (step 2 of the prompt), is separate work |
+| Labels inside the drawings are about 6.5 to 8.7 px at 1920 px wide | Older than this change |
+| Software words on factory parts ("BUG", "rows", a USB key, a till receipt beside barriers that read as gates) | Older than this change |
