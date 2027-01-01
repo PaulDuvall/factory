@@ -50,3 +50,16 @@ A subagent reviewed the rebuilt PNG, `docs/factory-map.md` and the rules table, 
 | The map is older than backlog `factory-mov`. The Provenance, Attestation, Receipt, Release dock and Irreversible rows describe jobs and deploys that `pipeline.yml` no longer runs (SPEC-001's "Checks before `main`" puts them on hold). B10 is not in `scenarios/scenarios.yaml`. `test/export.property.test.ts` and SPEC-014 moved to the reference tenant. The Spec drawing says R7, while the kanban card, build record and receipt say R1 | A map update for factory-mov, with the owner's choice of tiles to drop or mark (step 2 of the prompt), is separate work |
 | Labels inside the drawings are about 6.5 to 8.7 px at 1920 px wide | Older than this change |
 | Software words on factory parts ("BUG", "rows", a USB key, a till receipt beside barriers that read as gates) | Older than this change |
+
+## Landed
+
+`main` could not take this change until `sca-2027-01-01` landed: from 2026-12-30 new advisories failed the sca check on every push, first in the candidate run 53172122121 of `ddabb8a`. The owner's signed `f6db91c` sat on top of this change's four commits, so `main` took them with it on 2027-01-01. The owner then landed the `CLAUDE.md` batch with `land.sh`.
+
+| Commit | What | Runs |
+|---|---|---|
+| `7f9bad2` | H11, decision 0004 | Landed with `f6db91c`, main run 53174929058 |
+| `c05015f` | H12 outside `CLAUDE.md`, and this batch staged | The same |
+| `ddabb8a` | H10, the factory map | The same |
+| `527aced` | H12 in `CLAUDE.md`, signed | Candidate run 53175972621 and main run 53176205839 passed |
+
+Main's scenarios run 53176205701 on `527aced` failed: `BOUNDARY CHECK INVALID: the allowed read of repos/PaulDuvall/factory failed, so a denial below would prove nothing`. Its second attempt passed. The same control read failed once before, on `00196ce` on 2026-12-20, and passed on the next push. The replay prints no HTTP status for that read, so the cause is not known.
